@@ -93,7 +93,7 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
         {intent==='signup'&&<p>기존 회원은 기존 방법으로 로그인한 뒤 연결해 주세요. 새로 가입하면 기존 기록이 자동으로 연결되지 않습니다.</p>}
         {intent==='link'&&<label><input type="checkbox" checked={agreed} onChange={event=>setAgreed(event.target.checked)} disabled={busy}/> 현재 로그인한 계정에 연결합니다.</label>}
         {intent==='signup'&&<><label><input type="checkbox" checked={terms} onChange={event=>setTerms(event.target.checked)} disabled={busy}/> <Link href="/terms">이용약관</Link>에 동의합니다.</label><label><input type="checkbox" checked={privacy} onChange={event=>setPrivacy(event.target.checked)} disabled={busy}/> <Link href="/privacy">개인정보 처리</Link>에 동의합니다.</label></>}
-        <button type="button" disabled={busy||(intent==='signup'&&(!terms||!privacy))||(intent==='link'&&!agreed)} onClick={()=>void start()}>{busy?'확인 중':intent==='link'?`${names[provider]} 연결`:`${names[provider]}로 ${intent==='signup'?'가입':'로그인'}`}</button></>}
+        <button type="button" className={styles.socialSubmit} disabled={busy||(intent==='signup'&&(!terms||!privacy))||(intent==='link'&&!agreed)} onClick={()=>void start()}>{busy?'확인 중':intent==='link'?`${names[provider]} 연결`:`${names[provider]}로 ${intent==='signup'?'가입':'로그인'}`}</button></>}
     </>}
     {busy&&<p role="status">로그인 상태를 확인하고 있습니다.</p>}{message&&<p role="status">{message}</p>}
   </section>;

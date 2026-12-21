@@ -17,7 +17,7 @@ try{
  for(let i=0;i<120&&!ready;i++){assert.equal(child.exitCode,null);await new Promise(resolve=>setTimeout(resolve,250))}assert(ready);
  browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  let outside=0,starts=0;const checks=[],outsideHosts=new Set();
- const evidence=path.join(process.env.LOCALAPPDATA,'BizDive','BD05-009-DV');fs.mkdirSync(evidence,{recursive:true});
+ const base=path.join(process.env.LOCALAPPDATA,'BizDive','BD05-009-DV');fs.mkdirSync(base,{recursive:true});const evidence=fs.mkdtempSync(path.join(base,'capture-'));
  {
   const context=await browser.newContext({serviceWorkers:'block'});let unsafeRequests=0;
   await context.route('**/*',async route=>{const url=new URL(route.request().url());
@@ -47,6 +47,7 @@ try{
   await page.locator('button[aria-pressed]').filter({hasText:'네이버'}).click();await kakao.click();
   assert.equal(await page.getByLabel('현재 로그인한 계정에 연결합니다.').isChecked(),false);
   await page.getByLabel('현재 로그인한 계정에 연결합니다.').check();
+  await page.screenshot({path:path.join(evidence,`link-${width}.png`),fullPage:true});
   await page.getByRole('button',{name:'카카오 연결',exact:true}).click();await page.getByText('간편 인증을 시작하지 못했습니다.').waitFor();
   assert.equal(sent.provider,'kakao');assert.equal(sent.intent,'link');assert.equal(sent.linkAccepted,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

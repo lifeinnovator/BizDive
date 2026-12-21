@@ -153,7 +153,7 @@ export default function LoginPage() {
                     {mode !== 'reset' && <SocialProduction recentLogin={recentLogin} />}
                     {mode !== 'reset' ? (
                         <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                            <div className={styles.emailHeading}><h2>이메일로 로그인</h2></div>
+                            <div className={styles.emailHeading}><h2>이메일로 로그인</h2>{recentLogin === 'email' && <span className={styles.socialRecent}>최근 로그인</span>}</div>
                             <label htmlFor="login-email" className={styles.label}>이메일</label>
                             <div className="relative">
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -243,7 +243,7 @@ export default function LoginPage() {
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         로그인 중...
                                     </>
-                                ) : <>로그인 {recentLogin === 'email' && <span className={styles.recent}>최근 로그인</span>}</>}
+                                ) : '로그인'}
                             </Button>
                         </div>
                     ) : (
