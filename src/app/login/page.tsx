@@ -4,15 +4,16 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase';
+import { signInEmail } from '@/lib/email-login';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Mail, Lock, AlertCircle, Loader2, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react';
+import styles from './login.module.css';
+import { readRecentLogin, recordRecentLogin, type LoginMethod } from '@/lib/auth-session-bridge';
 
 export default function LoginPage() {
     const router = useRouter();
-    const supabase = createClient();
 
     // Mode: 'login' (returning, default), 'guest' (new), or 'reset' (password reset)
     const [mode, setMode] = useState<'guest' | 'login' | 'reset'>('login');
@@ -26,26 +27,18 @@ export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [credentialFailure, setCredentialFailure] = useState(false);
     const [resetSuccess, setResetSuccess] = useState<string | null>(null);
-    const [hideNotice, setHideNotice] = useState(true);
+    const [recentLogin, setRecentLogin] = useState<LoginMethod | null>(null);
 
-    // Load remembered email and notice preference
+    // Load preferences only when browser storage is available
     React.useEffect(() => {
-        const savedEmail = localStorage.getItem('bizdive_remembered_email');
-        if (savedEmail) {
-            setEmail(savedEmail);
-            setRememberEmail(true);
-        }
-        const savedNotice = localStorage.getItem('bizdive_hide_migration_notice');
-        if (!savedNotice) {
-            setHideNotice(false);
-        }
+        try {
+            const savedEmail = localStorage.getItem('bizdive_remembered_email');
+            if (savedEmail) { setEmail(savedEmail); setRememberEmail(true); }
+            setRecentLogin(readRecentLogin(localStorage));
+        } catch { /* Browser storage is optional. */ }
     }, []);
-
-    const handleCloseNotice = () => {
-        localStorage.setItem('bizdive_hide_migration_notice', 'true');
-        setHideNotice(true);
-    };
 
     const handlePasswordReset = async () => {
         if (!email.trim()) {
@@ -81,6 +74,7 @@ export default function LoginPage() {
     };
 
     const handleLogin = async () => {
+        setCredentialFailure(false);
         if (!email || !password) {
             setError('이메일과 비밀번호를 입력해주세요.');
             return;
@@ -91,31 +85,36 @@ export default function LoginPage() {
         setResetSuccess(null);
 
         try {
-            const { data, error: signInError } = await supabase.auth.signInWithPassword({
-                email,
-                password
-            });
+            const { data, error: signInError } = await signInEmail(email, password);
 
             if (signInError) {
-                console.error('Login Error:', signInError);
-                setError('이메일 또는 비밀번호가 일치하지 않습니다.');
+                const code = typeof signInError.code === 'string' ? signInError.code : '';
+                if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(code)) {
+                    setCredentialFailure(true);
+                    setError('이메일 또는 비밀번호가 일치하지 않습니다.');
+                } else if (code === 'auth/too-many-requests') {
+                    setError('로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+                } else if (code === 'auth/network-request-failed') {
+                    setError('네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+                } else if (code === 'auth/session-unavailable') {
+                    setError('서버 로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.');
+                } else {
+                    setError('로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+                }
             } else {
+                if (!data.user) { setError('서버 로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.'); return; }
                 // Save or clear email in localStorage
-                if (rememberEmail) {
-                    localStorage.setItem('bizdive_remembered_email', email);
-                } else {
-                    localStorage.removeItem('bizdive_remembered_email');
-                }
+                try {
+                    if (rememberEmail) localStorage.setItem('bizdive_remembered_email', email);
+                    else localStorage.removeItem('bizdive_remembered_email');
+                    recordRecentLogin(localStorage, 'email');
+                } catch { /* Browser storage is optional. */ }
 
-                if (data.user) {
-                    const requestedPath = new URLSearchParams(window.location.search).get('next');
-                    const safePath = requestedPath?.startsWith('/') && !requestedPath.startsWith('//')
-                        ? requestedPath
-                        : '/dashboard';
-                    router.push(safePath);
-                } else {
-                    router.push('/dashboard');
-                }
+                const requestedPath = new URLSearchParams(window.location.search).get('next');
+                const safePath = requestedPath?.startsWith('/') && !requestedPath.startsWith('//') && !/[\\\x00-\x1f]/.test(requestedPath)
+                    ? requestedPath
+                    : '/dashboard';
+                router.push(safePath);
                 router.refresh();
             }
         } catch {
@@ -126,8 +125,8 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-            <Card className="w-full max-w-md mx-auto shadow-elevated border-0">
+        <div className={`flex min-h-screen items-center justify-center bg-slate-50 p-4 ${styles.page}`}>
+            <Card className={`w-full max-w-md mx-auto ${styles.card}`}>
                 <CardHeader>
                     <Link href="/" className="hover:opacity-80 transition-opacity flex justify-center">
                         <img
@@ -139,59 +138,43 @@ export default function LoginPage() {
                     </Link>
                     <div className="text-center">
                         <CardTitle className="text-xl font-bold text-foreground">
-                            {mode === 'reset' ? '비밀번호 재설정' : '7D 기업경영 심층자가진단'}
+                            {mode === 'reset' ? '비밀번호 재설정' : '로그인'}
                         </CardTitle>
                         <CardDescription className="mt-1 text-sm text-muted-foreground">
                             {mode === 'reset' 
-                                ? '가입 이메일로 안전한 재설정 링크를 보내드립니다.'
-                                : '7차원 입체적 기업 분석을 시작합니다.'}
+                                ? '가입할 때 사용한 이메일을 입력해 주세요.'
+                                : '7D 기업경영 심층자가진단 계정으로 로그인해 주세요.'}
                         </CardDescription>
+                        {mode !== 'reset' && recentLogin && <p className={styles.recent}>이 브라우저의 최근 로그인: {({email:'이메일',google:'구글',kakao:'카카오',naver:'네이버'} as const)[recentLogin]}</p>}
                     </div>
                 </CardHeader>
 
                 <CardContent className="space-y-6 pt-4">
                     {mode !== 'reset' ? (
                         <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                            {/* MIGRATION NOTICE POPUP */}
-                            {!hideNotice && (
-                                <div className="relative text-[13px] text-slate-600 bg-amber-50 border border-amber-100 p-3 pr-8 rounded-lg flex flex-col gap-1.5 shadow-sm">
-                                    <button
-                                        type="button"
-                                        onClick={handleCloseNotice}
-                                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 transition-colors p-0.5 text-base leading-none font-bold"
-                                        aria-label="공지 닫기"
-                                    >
-                                        &times;
-                                    </button>
-                                    <div className="font-semibold flex items-center gap-1.5 text-amber-800">
-                                        <AlertCircle className="h-4 w-4" />
-                                        기존 회원 비밀번호 재설정 안내
-                                    </div>
-                                    <p className="leading-relaxed">
-                                        백엔드 전환으로 인해 <strong>기존 회원은 최초 1회 비밀번호 재설정</strong>이 필요합니다. 아래의 <strong>[비밀번호 재설정]</strong>을 선택하면 가입 이메일로 안전한 재설정 링크를 보내드립니다.
-                                    </p>
-                                </div>
-                            )}
-
+                            <label htmlFor="login-email" className={styles.label}>이메일</label>
                             <div className="relative">
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
+                                    id="login-email"
                                     type="email"
                                     placeholder="이메일"
                                     value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
+                                    onChange={(e) => { setEmail(e.target.value); setCredentialFailure(false); setError(null); }}
                                     className="pl-10 h-11"
                                     onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                                     disabled={loading}
                                 />
                             </div>
+                            <label htmlFor="login-password" className={styles.label}>비밀번호</label>
                             <div className="relative">
                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
+                                    id="login-password"
                                     type={showPassword ? 'text' : 'password'}
                                     placeholder="비밀번호"
                                     value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
+                                    onChange={(e) => { setPassword(e.target.value); setCredentialFailure(false); setError(null); }}
                                     className="pl-10 pr-10 h-11"
                                     onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                                     disabled={loading}
@@ -207,7 +190,7 @@ export default function LoginPage() {
                                 </button>
                             </div>
 
-                            <div className="flex items-center justify-between px-1">
+                            <div className={`flex items-center justify-between px-1 ${styles.rememberRow}`}>
                                 <div className="flex items-center space-x-2">
                                     <input
                                         type="checkbox"
@@ -223,20 +206,20 @@ export default function LoginPage() {
                                         이메일 기억하기
                                     </label>
                                 </div>
-                                <button
+                                {!credentialFailure && <button
                                     type="button"
-                                    onClick={() => { setMode('reset'); setError(null); setResetSuccess(null); }}
+                                    onClick={() => { setMode('reset'); setError(null); setCredentialFailure(false); setResetSuccess(null); }}
                                     className="min-h-11 px-2 text-sm font-medium text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer select-none"
                                     disabled={loading}
                                 >
                                     비밀번호 재설정
-                                </button>
+                                </button>}
                             </div>
 
                             {error && (
-                                <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 p-3 rounded-lg">
+                                <div role="alert" className="flex items-start gap-2 text-destructive text-sm bg-destructive/10 p-3 rounded-lg">
                                     <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                                    <span>{error}</span>
+                                    <div><span>{error}</span>{credentialFailure && <><p className={styles.errorHint}>기존 회원은 최초 로그인 시 비밀번호 재설정이 필요할 수 있습니다.</p><button type="button" className={styles.resetLink} onClick={() => { setMode('reset'); setError(null); setCredentialFailure(false); setResetSuccess(null); }}>비밀번호 재설정</button></>}</div>
                                 </div>
                             )}
 
@@ -249,7 +232,7 @@ export default function LoginPage() {
 
                             <Button
                                 onClick={handleLogin}
-                                className="w-full bg-gradient-primary text-primary-foreground shadow-soft hover:opacity-90 transition-opacity h-12"
+                                className={`w-full h-12 ${styles.primary}`}
                                 disabled={loading}
                             >
                                 {loading ? (
@@ -262,9 +245,10 @@ export default function LoginPage() {
                         </div>
                     ) : (
                         <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                            <div className="relative">
+                            <label htmlFor="reset-email" className={styles.label}>가입 이메일</label><div className="relative">
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
+                                    id="reset-email"
                                     type="email"
                                     placeholder="가입 이메일"
                                     value={email}
@@ -275,18 +259,18 @@ export default function LoginPage() {
                             </div>
 
                             <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
-                                계정 존재 여부와 관계없이 같은 안내가 표시됩니다. 이메일의 Firebase 인증 링크에서 새 비밀번호를 설정해 주세요.
+                                가입한 주소로만 재설정 링크가 발송됩니다. 이메일을 받으면 링크를 열어 새 비밀번호를 설정해 주세요.
                             </p>
 
                             {error && (
-                                <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 p-3 rounded-lg">
+                                <div role="alert" className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 p-3 rounded-lg">
                                     <AlertCircle className="h-4 w-4 flex-shrink-0" />
                                     <span>{error}</span>
                                 </div>
                             )}
 
                             {resetSuccess && (
-                                <div className="flex items-center gap-2 text-emerald-600 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                                <div role="status" className="flex items-center gap-2 text-emerald-600 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
                                     <CheckCircle className="h-4 w-4 flex-shrink-0" />
                                     <span>{resetSuccess}</span>
                                 </div>
@@ -295,7 +279,7 @@ export default function LoginPage() {
                             <div className="flex flex-col gap-2 pt-2">
                                 <Button
                                     onClick={handlePasswordReset}
-                                    className="w-full bg-gradient-primary text-primary-foreground shadow-soft hover:opacity-90 transition-opacity h-12"
+                                    className={`w-full h-12 ${styles.primary}`}
                                     disabled={loading}
                                 >
                                     {loading ? (

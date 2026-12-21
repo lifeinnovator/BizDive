@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error: any) {
-    console.error('Login API error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  } catch {
+    console.error('Login API: session issuance failed.');
+    return NextResponse.json({ error: '로그인 세션을 확인하지 못했습니다.' }, { status: 500 });
   }
 }
