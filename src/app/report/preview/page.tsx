@@ -1,9 +1,12 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase'
+import { auth } from '@/lib/firebase'
+import { createUserWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth'
+import { confirmServerSession, recordRecentLogin } from '@/lib/auth-session-bridge'
+import { submitPersonal } from '@/app/diagnosis/save-personal'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,6 +44,11 @@ interface PreviewData {
     round: number
     projectId: string | null
     recordId?: string | null
+    source?: string
+    attempt?: string
+    registration?: { user_name: string, user_title: string, company_name: string }
+    saveError?: string
+    login?: boolean
 }
 
 const DIMENSION_KR: Record<string, string> = {
@@ -70,13 +78,21 @@ export default function ReportPreviewPage() {
     const [regLoading, setRegLoading] = useState(false)
     const [regError, setRegError] = useState<string | null>(null)
 
+    const registering = useRef(false)
+    const pending = useRef(false)
     useEffect(() => {
-        const stored = sessionStorage.getItem('bizdive_report_preview')
-        if (!stored) {
+        return onAuthStateChanged(auth, user => {
+            if (registering.current) return
+            try {
+                const preview: PreviewData = JSON.parse(sessionStorage.getItem('bizdive_report_preview') || 'null')
+                if (preview && (preview.isGuest ? !user : user && preview.userId === user.uid)) {
+                    setData(preview)
+                    return
+                }
+            } catch { /* Do not show a damaged or unrelated preview. */ }
+            setData(null)
             router.replace('/diagnosis')
-            return
-        }
-        setData(JSON.parse(stored))
+        })
     }, [router])
 
     if (!data) {
@@ -90,7 +106,7 @@ export default function ReportPreviewPage() {
         )
     }
 
-    const { totalScore, sectionScores, sectionMaxScores, profile, isGuest, userId, answers, round, projectId } = data
+    const { totalScore, sectionScores, sectionMaxScores, profile, isGuest } = data
     const stageInfo = getGradeInfo(
         totalScore, 
         sectionScores, 
@@ -100,109 +116,81 @@ export default function ReportPreviewPage() {
     const profileStageLabel = STAGE_LABELS[profile.stage || ''] || profile.stage || ''
     const profileIndustryLabel = INDUSTRY_LABELS[profile.industry || ''] || profile.industry || ''
 
-    // Save result to DB (for logged-in users)
-    const handleSaveResult = async (targetUserId: string) => {
+    const updatePreview = (next: PreviewData) => {
+        setData(next)
+        sessionStorage.setItem('bizdive_report_preview', JSON.stringify(next))
+    }
+
+    const handleSaveResult = async (preview: PreviewData) => {
+        if (pending.current || !auth.currentUser || auth.currentUser.uid !== preview.userId) return
+        pending.current = true
         setIsSaving(true)
-        const supabase = createClient()
-
         try {
-            const stageResult = getGrade(totalScore)
-
-            if (data.recordId) {
-                // Update existing auto-saved record
-                const { error } = await supabase
-                    .from('diagnosis_records')
-                    .update({
-                        user_id: targetUserId,
-                        // Not updating responses/score since they haven't changed
-                    })
-                    .eq('id', data.recordId)
-                if (error) throw error
-            } else {
-                // Fallback insert if auto-save failed
-                const { error } = await supabase
-                    .from('diagnosis_records')
-                    .insert({
-                        user_id: targetUserId,
-                        responses: answers,
-                        total_score: totalScore,
-                        dimension_scores: sectionScores,
-                        stage_result: stageResult,
-                        round: round,
-                        project_id: projectId
-                    })
-                if (error) throw error
+            if (!preview.recordId) {
+                if (!preview.attempt || !preview.source) {
+                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. 대시보드에서 저장 내역을 확인해 주세요.' })
+                    return
+                }
+                const result = await submitPersonal({
+                    expectedUid: preview.userId, answers: preview.answers, round: preview.round,
+                    attempt: preview.attempt, source: preview.source, registration: preview.registration,
+                    stage: preview.profile.stage || '', industry: preview.profile.industry || '',
+                })
+                if (!result.recordId) {
+                    updatePreview({ ...preview, saveError: result.error, login: result.login })
+                    return
+                }
             }
-
-            // Clean up sessionStorage
             sessionStorage.removeItem('bizdive_report_preview')
+            sessionStorage.removeItem('bizdive_guest')
             router.push('/dashboard')
-        } catch (error) {
-            console.error('Error saving result:', error)
-            alert(`저장 중 오류가 발생했습니다: ${error instanceof Error ? error.message : JSON.stringify(error)}`)
+            router.refresh()
+        } catch {
+            setData({ ...preview, saveError: '저장 완료를 확인하지 못했습니다. 같은 화면에서 다시 저장해 주세요.' })
         } finally {
             setIsSaving(false)
+            pending.current = false
         }
     }
 
-    // Register guest and save
     const handleRegisterAndSave = async () => {
-        if (!regPassword || regPassword.length < 6) {
+        if (registering.current || auth.currentUser) return
+        if (!data.attempt || !data.source || !data.isGuest) {
+            setRegError('이전 버전의 미리보기입니다. 새 진단을 진행해 주세요.')
+            return
+        }
+        if (regPassword.length < 6) {
             setRegError('비밀번호는 6자 이상이어야 합니다.')
             return
         }
-        if (!regContact) {
-            setRegError('연락처를 입력해주세요.')
+        if (!regContact || !regCompany.trim() || !regEmail.trim()) {
+            setRegError('회사명과 이메일, 연락처를 확인해 주세요.')
             return
         }
-
+        registering.current = true
         setRegLoading(true)
         setRegError(null)
-        const supabase = createClient()
-
+        let member: PreviewData | undefined
         try {
-            const finalName = regName || profile.user_name || ''
-            const finalEmail = regEmail || profile.email || ''
-            const finalCompany = regCompany || profile.company_name || ''
-
-            const { data: authData, error: authError } = await supabase.auth.signUp({
-                email: finalEmail,
-                password: regPassword,
-                options: {
-                    data: {
-                        display_name: finalName,
-                        contact: regContact
-                    }
-                }
-            })
-
-            if (authError) throw authError
-            if (!authData.user) throw new Error('회원가입 실패 (User creation failed)')
-
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .upsert({
-                    id: authData.user.id,
-                    email: finalEmail,
-                    user_name: finalName,
-                    company_name: finalCompany,
-                    stage: profile.stage,
-                    industry: profile.industry,
-                    user_title: profile.user_title,
-                    updated_at: new Date().toISOString()
-                })
-
-            if (profileError) throw profileError
-
-            await handleSaveResult(authData.user.id)
-            sessionStorage.removeItem('bizdive_guest')
-        } catch (error: unknown) {
-            console.error('Registration/Save Error:', error)
-            if (error instanceof Error && error.message.includes('already registered')) {
-                setRegError('이미 가입된 이메일입니다. 로그인 후 이용해주세요.')
-            } else {
-                setRegError(error instanceof Error ? error.message : '가입 및 저장 중 오류가 발생했습니다.')
+            const { user } = await createUserWithEmailAndPassword(auth, regEmail.trim(), regPassword)
+            member = {
+                ...data, isGuest: false, userId: user.uid,
+                registration: { user_name: regName, company_name: regCompany, user_title: profile.user_title || '' },
             }
+            updatePreview(member)
+            setShowRegisterModal(false)
+            setRegPassword('')
+            await confirmServerSession(await user.getIdToken())
+            try { recordRecentLogin(localStorage, 'email') } catch { /* Optional. */ }
+            await handleSaveResult(member)
+        } catch {
+            if (member) {
+                updatePreview({ ...member, login: true, saveError: '가입된 계정으로 다시 로그인한 뒤 이 결과를 저장해 주세요.' })
+            } else {
+                setRegError('가입을 확인하지 못했습니다. 입력 내용을 확인하고 이미 가입한 경우 기존 계정으로 로그인해 주세요.')
+            }
+        } finally {
+            registering.current = false
             setRegLoading(false)
         }
     }
@@ -215,7 +203,7 @@ export default function ReportPreviewPage() {
             setRegCompany(profile.company_name || '')
             setShowRegisterModal(true)
         } else {
-            handleSaveResult(userId)
+            void handleSaveResult(data)
         }
     }
 
@@ -242,7 +230,7 @@ export default function ReportPreviewPage() {
             </header>
 
             {/* Registration Modal for Guest */}
-            <Dialog open={showRegisterModal} onOpenChange={setShowRegisterModal}>
+            <Dialog open={showRegisterModal} onOpenChange={open => { if (!registering.current) setShowRegisterModal(open) }}>
                 <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-2xl">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">진단 결과 저장 및 회원가입</DialogTitle>
@@ -333,7 +321,7 @@ export default function ReportPreviewPage() {
                     </div>
 
                     <DialogFooter className="gap-2 sm:gap-0">
-                        <Button variant="ghost" onClick={() => setShowRegisterModal(false)} className="rounded-xl font-medium">취소</Button>
+                        <Button variant="ghost" disabled={regLoading} onClick={() => setShowRegisterModal(false)} className="rounded-xl font-medium">취소</Button>
                         <Button
                             onClick={handleRegisterAndSave}
                             disabled={regLoading}
@@ -508,15 +496,16 @@ export default function ReportPreviewPage() {
                         <div className="relative z-10">
                             <h3 className="text-xl font-bold mb-3 tracking-tight">진단이 완료되었습니다</h3>
                             <p className="text-slate-300 text-sm mb-6 opacity-90 font-medium">
-                                결과를 저장하여 대시보드에서 진단 이력을 관리하고,<br />
-                                성장 추이를 추적할 수 있습니다.
+                                {data.recordId ? '내 계정에 진단 결과가 저장되었습니다.' : isGuest ? '가입 후 내 계정에서 진단 결과를 다시 볼 수 있습니다.' : '아직 저장 완료를 확인하지 못했습니다.'}
                             </p>
+                            {data.saveError && <p role="alert" className="mb-4 text-amber-200">{data.saveError}</p>}
+                            {data.login && <Link className="mb-4 block text-white underline" href="/login?next=%2Freport%2Fpreview">다시 로그인하기</Link>}
                             <Button
                                 onClick={handleSaveClick}
-                                disabled={isSaving}
+                                disabled={isSaving || regLoading}
                                 className="bg-white text-slate-900 hover:bg-slate-100 font-bold h-11 px-8 rounded-xl border-none shadow-lg text-sm"
                             >
-                                {isSaving ? "저장 중..." : "진단 결과 저장하기"}
+                                {isSaving ? "저장 중..." : data.recordId ? "대시보드에서 보기" : "진단 결과 저장하기"}
                             </Button>
                         </div>
                     </div>
