@@ -3,20 +3,18 @@ export const revalidate = 0
 
 import { createClient } from '@/lib/supabase-server'
 import { notFound, redirect, unstable_rethrow } from 'next/navigation'
-import { FEEDBACK_DB, getGradeInfo, ITEMIZED_DIMENSION_KR } from '@/data/feedback'
+import { getGradeInfo, ITEMIZED_DIMENSION_KR } from '@/data/feedback'
 import { PrintButton, ExpertRequestButton, ReportHeaderActions } from '@/components/report/ReportActions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import GrowthAnalysis, { type DiagnosisRecord } from '@/components/report/GrowthAnalysis'
-import { History, ArrowLeft, CheckCircle2, TrendingUp, HelpCircle, MessageSquare, Target, Layers, Info, Trophy, Wrench } from 'lucide-react'
-import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
+import { History, ArrowLeft, CheckCircle2, MessageSquare, Target } from 'lucide-react'
 import ConsultantBanner from '@/components/report/ConsultantBanner'
-import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
-import { STAGE_UNIT_SCORES, STAGE_MAX_SCORES, type Stage, type Dimension } from '@/lib/scoring-utils'
-import { generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
-import { ROADMAP_PRESCRIPTIONS } from '@/data/roadmapData'
+import { comparableScores, savedGrade, scoreBasis, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
+import { getPrescription, generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
+import { validScore } from '@/utils/diagnosisInterpretation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 interface ReportPageProps {
@@ -62,15 +60,15 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
 
         const profile = {
             company_name: owner?.company_name, user_name: owner?.user_name,
-            stage: record.diagnosis_stage || owner?.stage,
-            industry: record.diagnosis_industry || owner?.industry,
+            stage: record.diagnosis_stage || '',
+            industry: record.diagnosis_industry || '',
         }
         const date = record.created_at ? new Date(record.created_at) : null
         const reportDate = date && Number.isFinite(date.getTime())
             ? date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '날짜 미상'
 
-        // 3. Fetch previous record, questions, and mentoring memos in parallel
-        const [previousRes, questions, memosRes] = await Promise.all([
+        // 3. Fetch previous record and mentoring memos in parallel
+        const [previousRes, memosRes] = await Promise.all([
             supabase
                 .from('diagnosis_records')
                 .select('*')
@@ -79,10 +77,6 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
-            getDiagnosisQuestions({
-                stage: profile?.stage || 'P',
-                industry: profile?.industry || 'I'
-            }),
             supabase
                 .from('mentoring_memos')
                 .select(`
@@ -96,47 +90,19 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
         ])
 
+        const stored = record as unknown as SavedDiagnosis
         const prior = previousRes.data
-        const sameBasis = prior && record.source_hash === prior.source_hash
-            && record.diagnosis_stage === prior.diagnosis_stage
-            && record.diagnosis_industry === prior.diagnosis_industry
-        const previousRecord = sameBasis ? prior : null
-
-        const maxScores: Record<string, number> = {}
-        questions.forEach(q => {
-            const w = q.score_weight || 1
-            maxScores[q.dimension] = (maxScores[q.dimension] || 0) + w
-        })
-
-        const dimensionScores = record.dimension_scores as Record<string, number>
-        const totalScore = record.total_score || 0
-        const stageInfo = getGradeInfo(
-            totalScore, 
-            dimensionScores, 
-            profile?.stage || 'P', 
-            profile?.industry || 'I'
-        )
+        const previousRecord = comparableScores(stored, prior as unknown as SavedDiagnosis | null) ? prior : null
+        const basis = scoreBasis(stored)
+        const isMean = basis === '7영역 평균'
+        const dimensionScores = (record.dimension_scores ?? {}) as Record<string, number>
+        const totalScore = record.total_score
+        const stageInfo = getGradeInfo(totalScore, dimensionScores, profile.stage, profile.industry)
 
         const getProgressBarColor = (score: number) => {
             if (score >= 80) return 'bg-emerald-500'
             if (score >= 60) return 'bg-amber-400'
             return 'bg-rose-500'
-        }
-
-        const getStatusIcon = (score: number) => {
-            if (score >= 80) return <Trophy size={14} className="text-emerald-500 shrink-0" />
-            if (score >= 60) return <CheckCircle2 size={14} className="text-amber-500 shrink-0" />
-            return <Wrench size={14} className="text-rose-400 shrink-0" />
-        }
-
-        const DIMENSION_KR: Record<string, string> = {
-            D1: '시장 기회',
-            D2: '문제 정의',
-            D3: '해결 가치',
-            D4: '실행 역량',
-            D5: '기술/구현',
-            D6: '비즈니스 모델',
-            D7: '성장 전략'
         }
 
         const STAGE_LABELS: Record<string, string> = {
@@ -154,17 +120,17 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
             <div className="min-h-screen bg-gray-50 pb-12 print:bg-white print:pb-0">
                 {/* Header - Hidden on Print */}
                 <header className="bg-white border-b sticky top-0 z-50 print:hidden">
-                    <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
-                        <div className="flex items-center gap-3">
-                            <Link href="/dashboard" className="p-2 -ml-2 rounded-full hover:bg-slate-100 transition-colors">
+                    <div className="max-w-7xl mx-auto min-h-16 py-2 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <Link href="/dashboard" aria-label="대시보드로 돌아가기" className="p-2 -ml-2 rounded-full hover:bg-slate-100 transition-colors">
                                 <ArrowLeft className="h-5 w-5 text-slate-600" />
                             </Link>
-                            <Link href="/" className="flex flex-col hover:opacity-80 transition-opacity">
+                            <Link href="/" className="min-w-0 flex flex-col hover:opacity-80 transition-opacity">
                                 <h1 className="text-[16px] sm:text-[17px] font-bold text-gray-900 leading-tight flex items-center gap-2 sm:gap-3">
                                     <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-6 sm:h-8 w-auto" />
-                                    <span className="border-l border-gray-300 pl-2 sm:pl-3">상세 진단 결과</span>
+                                    <span className="sr-only sm:not-sr-only sm:border-l sm:border-gray-300 sm:pl-3">상세 진단 결과</span>
                                 </h1>
-                                <span className="text-xs text-slate-500 font-medium mt-0.5">
+                                <span className="text-xs text-slate-500 font-medium mt-0.5 truncate">
                                     {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {reportDate}
                                 </span>
                             </Link>
@@ -176,7 +142,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print:p-0 print:max-w-none">
 
                     {/* Actions Bar - Hidden on Print */}
-                    <div className="flex justify-end gap-3 mb-6 print:hidden">
+                    <div className="flex flex-wrap justify-end gap-3 mb-6 print:hidden">
                         <PrintButton />
                         <ExpertRequestButton />
                     </div>
@@ -208,23 +174,24 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         </Badge>
                                     </div>
                                     <h2 className="text-2xl font-bold tracking-tight mb-2">
-                                        {stageInfo.stageName}
+                                        {savedGrade(stored)}
                                     </h2>
                                     <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                        {stageInfo.shortDesc}
+                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : '저장 당시 총점과 등급을 유지합니다. 아래 해석과 방사형 그래프에는 영역별 100점 환산 점수를 사용합니다.'}
                                     </p>
                                 </div>
                                 <div className="mt-6 md:mt-0 text-right">
-                                    <span className="block text-xs text-slate-400 font-medium uppercase tracking-wider">Total Score</span>
+                                    <span className="block text-xs text-slate-400 font-medium uppercase tracking-wider">{basis}</span>
                                     <div className="flex items-baseline justify-end gap-2">
-                                        <span className="text-4xl font-extrabold text-white tracking-tight">{totalScore.toFixed(1)}</span>
-                                        <span className="text-lg text-slate-400 font-medium">/ 100.0</span>
+                                        <span className="text-4xl font-extrabold text-white tracking-tight">{Number.isFinite(totalScore) ? totalScore.toFixed(1) : '미확인'}</span>
+                                        <span className="text-lg text-slate-400 font-medium">{isMean ? '/ 100.0' : ''}</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <div className="bg-[#0f172a] px-5 sm:px-8 py-8 print:px-5 print:py-5 text-slate-300 print:bg-white print:text-slate-800 border-t print:border-slate-200">
+                            {prior && !previousRecord && <p className="mb-4 text-sm text-slate-300">직전 진단과 문항·분류·채점 기준의 일치 여부를 확인할 수 없어 점수 증감을 표시하지 않습니다.</p>}
                             <div className="flex items-center gap-2 text-white font-bold text-[16px] mb-6 print:mb-4 print:text-slate-900">
                                 <CheckCircle2 className="w-5 h-5 text-indigo-400" />
                                 상세 진단 결과
@@ -236,12 +203,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 </h3>
                                 <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
                                     {stageInfo.diagnosis}
+                                    {isMean && <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">S 90점 이상 · A 80점대 · B 70점대 · C 60점대 · D 60점 미만</span>}
                                 </p>
                             </div>
 
                             <div className="mb-6">
                                 <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                    전문가 제언
+                                    다음 점검 제안
                                 </h3>
                                 <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
                                     {stageInfo.suggestion}
@@ -286,7 +254,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                     <div className="p-2 bg-white rounded-xl shadow-sm border border-indigo-100 text-indigo-600">
                                                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
                                                     </div>
-                                                    <span className="text-xl font-bold tracking-tight">7-Dimension 밸런스</span>
+                                                    <span className="text-xl font-bold tracking-tight">7개 영역별 점수</span>
                                                 </div>
                                                 {previousRecord && (
                                                     <div className="px-3 py-1 rounded-full bg-slate-100 text-xs font-medium text-slate-600 flex items-center gap-1.5 border border-slate-200">
@@ -296,7 +264,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                 )}
                                             </CardTitle>
                                         </CardHeader>
-                                        <CardContent className="flex justify-center py-10">
+                                        <CardContent className="flex justify-center px-2 sm:px-6 py-10">
                                             <DiagnosisRadarChart
                                                 sectionScores={dimensionScores}
                                                 previousScores={previousRecord?.dimension_scores as Record<string, number> | undefined}
@@ -311,13 +279,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                 <div className="p-2 bg-white rounded-xl shadow-sm border border-indigo-100 text-indigo-600">
                                                     <Target size={20} />
                                                 </div>
-                                                BizDive 성장 로드맵
+                                                다음에 확인할 사항
                                             </CardTitle>
                                         </CardHeader>
                                         <CardContent className="p-6 space-y-4">
                                             {(() => {
-                                                const industry = profile?.industry || 'IT/SW/SaaS';
-                                                const stage = profile?.stage || '예비창업';
+                                                const industry = profile.industry;
+                                                const stage = profile.stage;
                                                 const roadmapData = generateGrowthRoadmap(
                                                     dimensionScores as unknown as DiagnosisScores,
                                                     totalScore,
@@ -327,13 +295,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
 
                                                 return roadmapData.actions.map((action, idx) => (
                                                     <div key={idx} className="space-y-2 group p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white transition-colors">
-                                                        <div className="flex items-center gap-2 mb-1">
+                                                        <div className="flex flex-wrap items-center gap-2 mb-1">
                                                             <Badge variant="outline" className={`
                                                                 ${action.priority === 1 ? 'border-rose-200 text-rose-600 bg-rose-50' : ''}
                                                                 ${action.priority === 2 ? 'border-blue-200 text-blue-600 bg-blue-50' : ''}
                                                                 ${action.priority === 3 ? 'border-emerald-200 text-emerald-600 bg-emerald-50' : ''}
                                                             `}>
-                                                                {action.priority}순위 액션
+                                                                점검 {action.priority}
                                                             </Badge>
                                                             <span className="font-bold text-[14px] text-slate-800">{action.title}</span>
                                                         </div>
@@ -362,14 +330,14 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                     <CardContent className="p-6 space-y-7">
                                         {/* Itemized analysis order: 1, 2, 3, 4, 5, 6, 7 */}
                                         {['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'].map((dim, idx) => {
-                                            const score = dimensionScores[dim] || 0
-                                            const stage = (profile?.stage || 'P') as Stage
-                                            const maxScore = STAGE_MAX_SCORES[stage]?.[dim as Dimension] || 15
-                                            const rawScore = (score / 100) * maxScore
-
-                                            const prescriptions = ROADMAP_PRESCRIPTIONS[dim] || []
-                                            const match = prescriptions.find(p => score >= p.min && score <= p.max)
-                                            const feedback = match ? match.advice : "분석 데이터가 충분하지 않습니다."
+                                            const score = dimensionScores[dim]
+                                            if (!validScore(score)) return <p key={dim}>{ITEMIZED_DIMENSION_KR[dim]} · 점수 미확인</p>
+                                            const legacyMax = !record.scoring_version && record.submission_hash
+                                                ? STAGE_MAX_SCORES[profile.stage as Stage]?.[dim as Dimension] : undefined
+                                            const storedMax = record.dimension_max_scores?.[dim]
+                                            const maxScore = isMean ? 100 : (Number.isFinite(storedMax) && storedMax > 0 ? storedMax : legacyMax ?? 100)
+                                            const rawScore = score * maxScore / 100
+                                            const feedback = getPrescription(dim, score)
 
                                             return (
                                                 <div key={dim} className="space-y-3 group print:break-inside-avoid">
@@ -397,7 +365,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                     {/* Feedback Box */}
                                                     <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 text-[12px] text-slate-600 leading-relaxed flex gap-3 group-hover:bg-white transition-colors">
                                                         <span className="text-amber-500 shrink-0 mt-0.5">💡</span>
-                                                        <p className="font-medium">{feedback}</p>
+                                                        <p className="font-medium">{isMean && Number.isInteger(score / 10) && <span className="block font-semibold mb-1">10개 중 {score / 10}개 선택</span>}{feedback}</p>
                                                     </div>
                                                 </div>
                                             )
@@ -412,7 +380,6 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                     <GrowthAnalysis
                                         current={record as unknown as DiagnosisRecord}
                                         previous={previousRecord as unknown as DiagnosisRecord}
-                                        maxScores={maxScores}
                                     />
                                 </div>
                             )}

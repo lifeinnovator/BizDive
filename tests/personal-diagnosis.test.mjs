@@ -15,6 +15,7 @@ function load(name) {
     new Function('exports', 'require', js)(out, id => id.startsWith('./') ? load(id.slice(2)) : require(id))
     return out
 }
+const { scorePersonal7D, PERSONAL_SCORING_VERSION, comparableScores, savedGrade, scoreBasis, getGrade } = load('scoring-utils')
 const { savePersonal } = load('personal-diagnosis')
 const { questionFingerprint } = load('question-fingerprint')
 const questions = Array.from({ length: 70 }, (_, i) => ({
@@ -45,8 +46,8 @@ function store() {
     }
     return { docs, db }
 }
-test('all 16 basic selections retain existing section units, not submitted scores or privileges', async () => {
-    for (const [stage, score] of Object.entries({P:2,E:1.5,V:1,M:1})) {
+test('all 16 basic selections use equal-weight means, not submitted scores or privileges', async () => {
+    for (const stage of ['P','E','V','M']) {
         for (const industry of ['I','H','L','CT']) {
             const { docs, db } = store()
             const input = { ...request(), stage, industry, total_score: 999, project_id: 'ignored' }
@@ -55,7 +56,7 @@ test('all 16 basic selections retain existing section units, not submitted score
             assert.equal(docs.get('profiles/OwnerA').role, 'user')
             const saved = docs.get('diagnosis_records/' + id)
             assert.equal(saved.user_id, user.id)
-            assert.equal(saved.total_score, score)
+            assert.equal(saved.total_score, 1.4)
             assert.equal(saved.dimension_scores.D1, 10)
             assert.equal(saved.dimension_scores.D2, 0)
             assert.equal(saved.project_id, null)
@@ -90,4 +91,61 @@ test('missing or changed session, stale questions, invalid inputs and classifica
     docs.set('profiles/OwnerA', {stage:'E',industry:'CT'})
     await assert.rejects(savePersonal(db, user, input, async () => questions), /CHANGED/)
     assert.equal(docs.size, 1)
+})
+
+test('all 16 profiles, full and 8/10 per dimension, match the preview and stored scores', async () => {
+    for (const stage of ['P','E','V','M']) for (const industry of ['I','H','L','CT']) {
+        for (const count of [8, 10]) {
+            const {db, docs} = store()
+            const answers = Object.fromEntries(questions.map((q,i) => [q.id, i % 10 < count]))
+            const preview = scorePersonal7D(questions, answers)
+            const id = await savePersonal(db, user, {...request(), stage, industry, answers}, async () => questions)
+            const saved = docs.get('diagnosis_records/' + id)
+            assert.equal(saved.scoring_version, PERSONAL_SCORING_VERSION)
+            assert.equal(saved.total_score, count * 10)
+            assert.equal(saved.stage_result, count === 8 ? 'A' : 'S')
+            assert.equal(preview.totalScore, saved.total_score)
+            assert.deepEqual(preview.sectionScores, saved.dimension_scores)
+            assert.deepEqual(Object.values(preview.sectionMaxScores), Array(7).fill(100))
+            assert.deepEqual(Object.values(saved.dimension_scores), Array(7).fill(count * 10))
+        }
+    }
+})
+test('missing, malformed or duplicate items cannot produce a complete personal score', () => {
+    for (const patch of [{dimension:'D2'}, {id:'q69'}, {dimension:'D8'}]) {
+        assert.equal(scorePersonal7D([{...questions[0],...patch}, ...questions.slice(1)],{}),null)
+    }
+    for (const answers of [{q0:1}, {unknown:true}]) assert.equal(scorePersonal7D(questions,answers),null)
+    assert.equal(scorePersonal7D(questions,{}).totalScore,0)
+    assert.equal(scorePersonal7D(questions,{q0:true,q21:true}).totalScore,2.9)
+    assert.deepEqual([59.9,60,69.9,70,79.9,80,89.9,90].map(getGrade), ['D','C','C','B','B','A','A','S'])
+})
+test('replaying an old attempt never rewrites its grade, answers, score, or version', async () => {
+    const {db,docs} = store()
+    const input = {...request(),stage:'V'}
+    const id = await savePersonal(db,user,input,async () => questions)
+    const old = docs.get('diagnosis_records/' + id)
+    delete old.scoring_version
+    old.total_score = 1
+    old.stage_result = '기존 진단'
+    const before = JSON.stringify(old)
+    assert.equal(await savePersonal(db,user,input,async () => assert.fail()),id)
+    await savePersonal(db,user,{...input,attempt:randomUUID()},async () => questions)
+    assert.equal(JSON.stringify(docs.get('diagnosis_records/' + id)),before)
+    assert.equal(savedGrade(old),'기존 진단')
+    assert.equal(scoreBasis(old),'저장 당시 기준')
+})
+test('compare only complete, matching personal instruments with a known scoring version', async () => {
+    const {db,docs} = store()
+    const id = await savePersonal(db,user,request(),async () => questions)
+    const curr = docs.get('diagnosis_records/' + id)
+    assert.equal(comparableScores(curr,{...curr}),true)
+    for (const patch of [{scoring_version:undefined},{scoring_version:'other'},{campaign_id:'c'},
+        {assignment_id:'a'}, {template_version_id:'b'}, {diagnosis_stage:'V'}, {diagnosis_industry:'L'},
+        {source_hash:undefined}, {source_hash:'other'}, {dimension_scores:{D1:10}}, {total_score:100},
+        {dimension_scores:{...curr.dimension_scores,D2:null}}]) {
+        assert.equal(comparableScores(curr,{...curr,...patch}),false)
+    }
+    assert.equal(comparableScores({},{}),false)
+    assert.equal(scoreBasis({...curr,campaign_id:'c'}),'기관 배점')
 })

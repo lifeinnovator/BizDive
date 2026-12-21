@@ -1,12 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
+import React from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Building, User, Calendar, ChevronRight, ChevronDown, CheckCircle2, BookOpen, Plus } from 'lucide-react'
-import { getGradeInfo } from '@/data/feedback'
+import { Building, User, Calendar, ChevronRight, Plus } from 'lucide-react'
+import { savedGrade, scoreBasis } from '@/lib/scoring-utils'
 import DeleteRecordButton from '@/components/dashboard/DeleteRecordButton'
 
 interface Record {
@@ -49,7 +48,7 @@ export default function DiagnosisHistoryList({ records, profileName, profileComp
     return (
         <div className="space-y-4">
             {records.map((record) => {
-                const stageInfo = getGradeInfo(record.total_score)
+                const hasTotal = Number.isFinite(record.total_score)
 
                 return (
                     <div key={record.id} className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all duration-200 relative">
@@ -60,8 +59,8 @@ export default function DiagnosisHistoryList({ records, profileName, profileComp
                         >
                             {/* Score */}
                             <div className="w-[88px] h-full flex flex-col items-center justify-center border-r border-gray-100 bg-gray-50 flex-shrink-0 group-hover:bg-indigo-50/30 transition-colors">
-                                <span className={`text-[26px] font-bold tracking-tight ${record.total_score >= 80 ? 'text-green-600' : record.total_score >= 50 ? 'text-indigo-600' : 'text-rose-500'}`}>
-                                    {record.total_score.toFixed(1)}<span className="text-sm font-normal text-gray-400 ml-0.5">점</span>
+                                <span className={`text-[26px] font-bold tracking-tight ${!hasTotal ? 'text-slate-600' : record.total_score >= 80 ? 'text-green-600' : record.total_score >= 50 ? 'text-indigo-600' : 'text-rose-500'}`}>
+                                    {hasTotal ? record.total_score.toFixed(1) : '미확인'}<span className="text-sm font-normal text-gray-400 ml-0.5">{hasTotal ? '점' : ''}</span>
                                 </span>
                             </div>
  
@@ -69,9 +68,9 @@ export default function DiagnosisHistoryList({ records, profileName, profileComp
                             <div className="flex-grow px-4 py-2 flex justify-between items-center min-w-0">
                                 <div className="min-w-0">
                                     <h4 className="text-[15px] font-bold mb-0.5 group-hover:text-indigo-600 transition-colors text-gray-900">
-                                        {stageInfo.stageName}
+                                        {savedGrade(record)}
                                     </h4>
-                                    <p className="text-gray-500 text-[11px] line-clamp-1 mb-1.5">{stageInfo.shortDesc}</p>
+                                    <p className="text-gray-500 text-[11px] line-clamp-1 mb-1.5">{scoreBasis(record)}</p>
                                     <div className="flex items-center gap-2 text-[11px] text-gray-400">
                                         <div className="flex items-center gap-1">
                                             <Building className="h-3 w-3" />
