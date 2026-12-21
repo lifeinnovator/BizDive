@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Mail, Lock, AlertCircle, Loader2, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react';
 import styles from './login.module.css';
 import { readRecentLogin, recordRecentLogin, type LoginMethod } from '@/lib/auth-session-bridge';
+import SocialProduction from './SocialProduction';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -143,15 +144,16 @@ export default function LoginPage() {
                         <CardDescription className="mt-1 text-sm text-muted-foreground">
                             {mode === 'reset' 
                                 ? '가입할 때 사용한 이메일을 입력해 주세요.'
-                                : '7D 기업경영 심층자가진단 계정으로 로그인해 주세요.'}
+                                : '기존 회원은 이전에 사용한 방법으로 로그인해 주세요.'}
                         </CardDescription>
-                        {mode !== 'reset' && recentLogin && <p className={styles.recent}>이 브라우저의 최근 로그인: {({email:'이메일',google:'구글',kakao:'카카오',naver:'네이버'} as const)[recentLogin]}</p>}
                     </div>
                 </CardHeader>
 
                 <CardContent className="space-y-6 pt-4">
+                    {mode !== 'reset' && <SocialProduction recentLogin={recentLogin} />}
                     {mode !== 'reset' ? (
                         <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
+                            <div className={styles.emailHeading}><h2>이메일로 로그인</h2>{recentLogin === 'email' && <span className={styles.socialRecent}>최근 로그인</span>}</div>
                             <label htmlFor="login-email" className={styles.label}>이메일</label>
                             <div className="relative">
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -232,6 +234,7 @@ export default function LoginPage() {
 
                             <Button
                                 onClick={handleLogin}
+                                aria-label="로그인"
                                 className={`w-full h-12 ${styles.primary}`}
                                 disabled={loading}
                             >
