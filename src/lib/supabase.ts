@@ -1,5 +1,6 @@
 import { auth as firebaseAuth, db as firebaseDb } from './firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut as firebaseSignOut } from 'firebase/auth';
+import { confirmServerSession } from './auth-session-bridge';
 import { 
   collection, doc, getDoc, getDocs, query, where, orderBy, limit, 
   addDoc, setDoc, deleteDoc, updateDoc, Timestamp 
@@ -400,13 +401,17 @@ export const createClient = () => {
       async signInWithPassword({ email, password }: any) {
         try {
           const userCredential = await signInWithEmailAndPassword(firebaseAuth, email, password);
-          const idToken = await userCredential.user.getIdToken();
-          
-          await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken }),
-          });
+          try {
+            const idToken = await userCredential.user.getIdToken();
+            await confirmServerSession(idToken);
+          } catch {
+            // The cookie response may have been lost. Clear both local states best-effort.
+            await Promise.allSettled([
+              firebaseSignOut(firebaseAuth),
+              fetch('/api/auth/logout', { method: 'POST', cache: 'no-store', redirect: 'error' }),
+            ]);
+            return { data: { user: null }, error: { code: 'auth/session-unavailable' } };
+          }
 
           return {
             data: {
