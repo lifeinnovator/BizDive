@@ -12,5 +12,19 @@
 .page .errorHint{margin-top:8px;line-height:1.6;color:#343e4a}
 .page .resetLink{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-weight:700;color:#315fc2}
 .page .rememberRow{flex-wrap:wrap;column-gap:8px}
-.page .recent{margin-top:12px;color:#515963;font-size:13px}
+.page .recent{margin-left:6px;font-size:12px;font-weight:700}
+.page .previewChoices button{min-height:44px;padding:0 10px}
+.previewChoices{display:flex;flex-direction:column;gap:10px}
+.previewChoices h2,.emailHeading h2{font-size:15px;font-weight:700}
+.providerList{display:grid;gap:8px}
+.page .previewChoices .providerButton{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:8px;font-size:14px;font-weight:700;text-align:left}
+.page .previewChoices .google{background:#fff;border-color:#d6dce1;color:#24272b}
+.page .previewChoices .kakao{background:#fee500;color:#24272b}
+.page .previewChoices .naver{background:#087b39;color:#fff}
+.page .previewChoices .providerButton[aria-pressed=true]{outline:2px solid #315fc2;outline-offset:2px}
+.socialRecent{border-radius:999px;background:rgba(255,255,255,.85);color:#343e4a;padding:3px 8px;font-size:11px;white-space:nowrap}
+.previewChoices fieldset{display:grid;gap:8px}
+.previewChoices fieldset label,.previewChoices>label{display:flex;align-items:flex-start;gap:8px}
+.previewChoices input{margin-top:3px;flex:none}
+.emailHeading{border-top:1px solid #e4e7ea;padding-top:18px}
 @media(max-width:480px){.page{padding:16px}.page .card{max-width:100%}}
