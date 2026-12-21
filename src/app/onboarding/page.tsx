@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { auth, db } from '@/lib/firebase'
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, Loader2 } from 'lucide-react'
@@ -10,7 +12,8 @@ import { Button } from '@/components/ui/button'
 export default function OnboardingPage() {
     const router = useRouter()
     const [loading, setLoading] = useState(false)
-    const [userType, setUserType] = useState<'guest' | 'auth'>('guest')
+    const [ready, setReady] = useState(false)
+    const [owner, setOwner] = useState<string | null>(null)
     const [formData, setFormData] = useState({
         company_name: '',
         stage: 'P',
@@ -22,11 +25,12 @@ export default function OnboardingPage() {
 
     useEffect(() => {
         const init = async () => {
+            await auth.authStateReady()
             const supabase = createClient()
             const { data: { user } } = await supabase.auth.getUser()
 
             if (user) {
-                setUserType('auth')
+                setOwner(user.id)
                 // Fetch profile
                 const { data: profile } = await supabase
                     .from('profiles')
@@ -63,7 +67,7 @@ export default function OnboardingPage() {
                 }
             }
         }
-        init()
+        init().then(() => setReady(true)).catch(() => alert('로그인 상태를 확인하지 못했습니다. 새로고침해 주세요.'))
     }, [])
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -75,32 +79,24 @@ export default function OnboardingPage() {
         setLoading(true)
 
         try {
-            if (userType === 'auth') {
-                // Update DB for authenticated user
-                const supabase = createClient()
-                const { data: { user } } = await supabase.auth.getUser()
-                if (!user) throw new Error('User not found')
-
-                const { error } = await supabase
-                    .from('profiles')
-                    .upsert({
-                        id: user.id,
-                        email: user.email!,
-                        company_name: formData.company_name,
-                        stage: formData.stage as "P" | "E" | "V" | "M",
-                        industry: formData.industry as "I" | "H" | "L" | "CT",
-                        user_name: formData.user_name,
-                        user_title: formData.user_title,
-                        updated_at: new Date().toISOString(),
-                    })
-
-                if (error) throw error
-
-                // Auth User -> Go to Diagnosis directly as per requested flow adjustment
-                // Or Dashboard? new requirement says "Existing user: Dashboard".
-                // But this form is "Onboarding" - usually for first time or profile update.
-                // If they came here, they probably want to do something. 
-                // Let's send to Diagnosis for now since they just filled out the "Start Diagnosis" form.
+            const current = auth.currentUser
+            if (!ready || (current?.uid ?? null) !== owner) {
+                alert('로그인 상태가 변경됐습니다. 새로고침 후 다시 시도해 주세요.')
+                return
+            }
+            if (current) {
+                const ref = doc(db, 'profiles', current.uid)
+                await runTransaction(db, async tx => {
+                    const previous = await tx.get(ref)
+                    const fields = {
+                        company_name: formData.company_name, stage: formData.stage,
+                        industry: formData.industry, user_name: formData.user_name,
+                        user_title: formData.user_title, updated_at: new Date().toISOString(),
+                        ...(current.email ? { email: current.email } : {}),
+                    }
+                    if (previous.exists()) tx.update(ref, fields)
+                    else tx.set(ref, { ...fields, id: current.uid, role: 'user', group_id: null, project_id: null, created_at: serverTimestamp() })
+                })
                 router.refresh()
                 window.location.href = '/diagnosis'
             } else {
@@ -119,9 +115,8 @@ export default function OnboardingPage() {
                 // Use hard reload to ensure server-side data is picked up correctly
                 window.location.href = '/diagnosis'
             }
-        } catch (error) {
-            alert('오류가 발생했습니다.')
-            console.error(error)
+        } catch {
+            alert('기업정보를 저장하지 못했습니다. 로그인 상태를 확인한 후 다시 시도해 주세요.')
         } finally {
             setLoading(false)
         }
@@ -266,7 +261,7 @@ export default function OnboardingPage() {
                         <div className="pt-2">
                             <button
                                 type="submit"
-                                disabled={loading || !formData.company_name || !formData.stage || !formData.industry}
+                                disabled={!ready || loading || !formData.company_name || !formData.stage || !formData.industry}
                                 className="flex w-full justify-center items-center rounded-lg border border-transparent bg-indigo-600 py-3 px-8 text-[15px] font-bold text-white shadow-md shadow-indigo-500/30 hover:bg-indigo-700 hover:shadow-indigo-500/40 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed transition-all duration-300"
                             >
                                 {loading ? (

@@ -1,13 +1,15 @@
 'use client'
 
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
+import { submitPersonal } from '@/app/diagnosis/save-personal'
+import { questionFingerprint } from '@/lib/question-fingerprint'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Database } from '@/types/database'
 import QuestionSection from './QuestionSection'
 import { Button } from '@/components/ui/button'
 import { CheckCircle2, X } from 'lucide-react'
-import { STAGE_UNIT_SCORES, computeSectionScore, getGrade, type Stage, type Dimension } from '@/lib/scoring-utils'
+import { STAGE_UNIT_SCORES, computeSectionScore, type Stage, type Dimension } from '@/lib/scoring-utils'
 import type { CampaignDiagnosisContext, CampaignQuestion } from '@/lib/campaign-diagnosis'
 
 type Question = Database['public']['Tables']['questions']['Row'] | CampaignQuestion
@@ -46,6 +48,9 @@ export default function DiagnosisForm({
     const [answers, setAnswers] = useState<Record<string, boolean | number>>({})
     const [currentStep, setCurrentStep] = useState(0)
     const [draftReady, setDraftReady] = useState(false)
+
+    const submitting = useRef(false)
+    const [saving, setSaving] = useState(false)
 
     // Group questions by dimension
     const sections = useMemo(() => {
@@ -182,7 +187,9 @@ export default function DiagnosisForm({
             return
         }
 
-        let newRecordId: string | null = null;
+        if (!draftReady || submitting.current) return
+        submitting.current = true
+        setSaving(true)
         try {
             if (campaignContext) {
                 const response = await fetch('/api/diagnosis/submit', {
@@ -192,13 +199,13 @@ export default function DiagnosisForm({
                 })
                 const payload = await response.json()
                 if (!response.ok) throw new Error(payload.error || '진단을 저장하지 못했습니다.')
-                newRecordId = payload.recordId
+                if (!payload.recordId) throw new Error('저장 결과를 확인하지 못했습니다.')
                 const previewData = {
                     answers: payload.normalizedResponses,
                     totalScore: payload.totalScore,
                     sectionScores: payload.dimensionScores,
                     sectionMaxScores: payload.dimensionMaxScores,
-                    profile, isGuest, userId, round, projectId, recordId: newRecordId,
+                    profile, isGuest, userId, round, projectId, recordId: payload.recordId,
                     campaignId: campaignContext.campaignId,
                     templateVersionId: campaignContext.templateVersionId,
                 }
@@ -207,54 +214,33 @@ export default function DiagnosisForm({
                 router.push('/report/preview')
                 return
             }
-            const { createClient } = await import('@/lib/supabase');
-            const supabase = createClient();
-            
-            const stageResult = getGrade(totalScore);
-
-            const { data: recordData, error } = await supabase.from('diagnosis_records').insert({
-                user_id: !isGuest && userId ? userId : null,
-                responses: answers,
-                total_score: totalScore,
-                dimension_scores: sectionScores,
-                stage_result: stageResult,
-                round: round,
-                project_id: projectId,
-                guest_name: isGuest ? profile.user_name || profile.name : null,
-                guest_email: isGuest ? profile.email : null,
-                guest_company: isGuest ? profile.company_name : null,
-                guest_stage: isGuest ? profile.stage : null,
-                guest_industry: isGuest ? profile.industry : null
-            }).select('id').single();
-
-            if (!error && recordData) {
-                newRecordId = recordData.id;
-            } else if (error) {
-                console.error("Auto-save error:", error);
+            const source = await questionFingerprint(questions)
+            const attemptKey = draftKey + ':attempt'
+            const attempt = sessionStorage.getItem(attemptKey) || crypto.randomUUID()
+            sessionStorage.setItem(attemptKey, attempt)
+            const preview = {
+                answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
+                userId, round, projectId, attempt, source,
             }
+            sessionStorage.setItem('bizdive_report_preview', JSON.stringify(preview))
+            if (!isGuest) {
+                const result = await submitPersonal({
+                    expectedUid: userId, round, answers, attempt, source,
+                    stage: profile.stage || '', industry: profile.industry || '',
+                }).catch(() => null)
+                sessionStorage.setItem('bizdive_report_preview', JSON.stringify({
+                    ...preview, recordId: result?.recordId, saveError: result?.error, login: result?.login,
+                }))
+            }
+            sessionStorage.removeItem(attemptKey)
+            sessionStorage.removeItem(draftKey)
+            router.push('/report/preview')
         } catch (err) {
-            console.error("Failed to auto-save diagnosis:", err);
-            if (campaignContext) {
-                alert(err instanceof Error ? err.message : '진단을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.')
-                return
-            }
+            alert(campaignContext && err instanceof Error ? err.message : '결과를 준비하지 못했습니다. 같은 화면에서 다시 시도해 주세요.')
+        } finally {
+            submitting.current = false
+            setSaving(false)
         }
-
-        const previewData = {
-            answers,
-            totalScore,
-            sectionScores,
-            sectionMaxScores,
-            profile,
-            isGuest,
-            userId,
-            round,
-            projectId,
-            recordId: newRecordId 
-        }
-        sessionStorage.setItem('bizdive_report_preview', JSON.stringify(previewData))
-        sessionStorage.removeItem(draftKey)
-        router.push('/report/preview')
     }
 
     const today = new Date();
@@ -378,12 +364,12 @@ export default function DiagnosisForm({
                             ) : (
                                 <Button
                                     onClick={handleViewReport}
-                                    disabled={Object.keys(answers).length === 0}
+                                    disabled={saving || !draftReady || Object.keys(answers).length === 0}
                                     className="rounded-xl px-8 py-6 bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-xl shadow-indigo-200 transition-all"
                                 >
                                     <div className="flex items-center gap-2">
                                         <CheckCircle2 size={20} />
-                                        진단 완료 & 리포트 확인
+                                        {saving ? '결과 확인 중…' : '진단 완료 & 리포트 확인'}
                                     </div>
                                 </Button>
                             )}

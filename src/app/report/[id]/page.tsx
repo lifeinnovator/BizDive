@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 import { createClient } from '@/lib/supabase-server'
-import { notFound, redirect } from 'next/navigation'
+import { notFound, redirect, unstable_rethrow } from 'next/navigation'
 import { FEEDBACK_DB, getGradeInfo, ITEMIZED_DIMENSION_KR } from '@/data/feedback'
 import { PrintButton, ExpertRequestButton, ReportHeaderActions } from '@/components/report/ReportActions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,16 +36,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const [recordRes, currentUserRes] = await Promise.all([
             supabase
                 .from('diagnosis_records')
-                .select(`
-                *,
-                profiles (
-                    user_name,
-                    company_name,
-                    stage,
-                    industry,
-                    group_id
-                )
-            `)
+                .select('*')
                 .eq('id', id)
                 .single(),
             supabase
@@ -58,45 +49,25 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const { data: record, error } = recordRes
         const { data: currentUserProfile, error: profileError } = currentUserRes
 
-        if (error || !record) {
-            console.error("Report not found:", error)
-            return notFound()
+        if (error || !record || typeof record.user_id !== 'string' || !record.user_id) return notFound()
+        if (profileError || !currentUserProfile) return redirect('/dashboard?error=profile_not_found')
+
+        const isOwner = record.user_id === user.id
+        const isAdmin = currentUserProfile.role === 'super_admin'
+        const isGroupAdmin = currentUserProfile.role === 'group_admin' && !!currentUserProfile.group_id
+        if (!isOwner && !isAdmin && !isGroupAdmin) return notFound()
+        const owner = isOwner ? currentUserProfile : (await supabase.from('profiles').select('*')
+            .eq('id', record.user_id).single()).data
+        if (!isOwner && !isAdmin && (!owner || owner.group_id !== currentUserProfile.group_id)) return notFound()
+
+        const profile = {
+            company_name: owner?.company_name, user_name: owner?.user_name,
+            stage: record.diagnosis_stage || owner?.stage,
+            industry: record.diagnosis_industry || owner?.industry,
         }
-
-        if (profileError || !currentUserProfile) {
-            console.error("Profile fetch error:", profileError)
-            return redirect(`/dashboard?error=profile_not_found&user_id=${user.id}`)
-        }
-
-        // Handle profiles join result which can be an array or a single object
-        const profile = Array.isArray(record.profiles) ? record.profiles[0] : record.profiles;
-
-        // Security check: owner, super_admin, or correct group_admin
-        const recordUserId = record.user_id?.toString().toLowerCase();
-        const currentUserId = user.id?.toString().toLowerCase();
-        const isOwner = recordUserId === currentUserId;
-
-        // DEBUG LOGS for Vercel
-        console.log(`[AUTH_DEBUG] record_id: ${id}`);
-        console.log(`[AUTH_DEBUG] user.id: ${currentUserId}`);
-        console.log(`[AUTH_DEBUG] record.user_id: ${recordUserId}`);
-        console.log(`[AUTH_DEBUG] isOwner: ${isOwner}`);
-        console.log(`[AUTH_DEBUG] currentUserProfile.role: ${currentUserProfile?.role}`);
-
-        if (!isOwner) {
-            if (currentUserProfile?.role !== 'super_admin') {
-                if (currentUserProfile?.role !== 'group_admin' || profile?.group_id !== currentUserProfile?.group_id) {
-                    console.error("[AUTH_ERROR] Access Denied. Redirecting to /dashboard.", {
-                        currentUserId,
-                        recordUserId,
-                        currentUserRole: currentUserProfile?.role,
-                        profileGroupId: profile?.group_id,
-                        currentUserGroupId: currentUserProfile?.group_id
-                    });
-                    return redirect(`/dashboard?error=access_denied&uid=${currentUserId}&oid=${recordUserId}`)
-                }
-            }
-        }
+        const date = record.created_at ? new Date(record.created_at) : null
+        const reportDate = date && Number.isFinite(date.getTime())
+            ? date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '날짜 미상'
 
         // 3. Fetch previous record, questions, and mentoring memos in parallel
         const [previousRes, questions, memosRes] = await Promise.all([
@@ -125,7 +96,11 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
         ])
 
-        const previousRecord = previousRes.data
+        const prior = previousRes.data
+        const sameBasis = prior && record.source_hash === prior.source_hash
+            && record.diagnosis_stage === prior.diagnosis_stage
+            && record.diagnosis_industry === prior.diagnosis_industry
+        const previousRecord = sameBasis ? prior : null
 
         const maxScores: Record<string, number> = {}
         questions.forEach(q => {
@@ -190,7 +165,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                     <span className="border-l border-gray-300 pl-2 sm:pl-3">상세 진단 결과</span>
                                 </h1>
                                 <span className="text-xs text-slate-500 font-medium mt-0.5">
-                                    {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {new Date(record.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
+                                    {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {reportDate}
                                 </span>
                             </Link>
                         </div>
@@ -214,7 +189,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                         <div className="text-center">
                             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">BizDive 기업경영 심층진단 리포트</h1>
                             <p className="text-slate-500 mt-3 font-medium">
-                                {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {new Date(record.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
+                                {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {reportDate}
                             </p>
                             <p className="text-slate-500 mt-1 font-medium text-sm">
                                 [ {profileStageLabel} | {profileIndustryLabel} ]
@@ -501,14 +476,8 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 </main>
             </div>
         )
-    } catch (err: unknown) {
-        const renderError = err instanceof Error ? err : new Error('Unknown report rendering error')
-        return (
-            <div style={{ padding: '40px', fontFamily: 'monospace', fontSize: '12px', background: '#fff0f0' }}>
-                <h1 style={{ color: 'red' }}>RENDER ERROR CAUGHT</h1>
-                <pre>{renderError.message}</pre>
-                <pre>{renderError.stack}</pre>
-            </div>
-        )
+    } catch (error) {
+        unstable_rethrow(error)
+        return <main className="p-8">진단 결과를 열지 못했습니다. <Link href="/dashboard">내 진단 내역으로 돌아가기</Link></main>
     }
 }
