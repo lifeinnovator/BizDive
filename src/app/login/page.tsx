@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase';
+import { signInEmail } from '@/lib/email-login';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,6 @@ import { readRecentLogin, recordRecentLogin, type LoginMethod } from '@/lib/auth
 
 export default function LoginPage() {
     const router = useRouter();
-    const supabase = createClient();
 
     // Mode: 'login' (returning, default), 'guest' (new), or 'reset' (password reset)
     const [mode, setMode] = useState<'guest' | 'login' | 'reset'>('login');
@@ -86,10 +85,7 @@ export default function LoginPage() {
         setResetSuccess(null);
 
         try {
-            const { data, error: signInError } = await supabase.auth.signInWithPassword({
-                email,
-                password
-            });
+            const { data, error: signInError } = await signInEmail(email, password);
 
             if (signInError) {
                 const code = typeof signInError.code === 'string' ? signInError.code : '';
