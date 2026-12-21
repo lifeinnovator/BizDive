@@ -9,7 +9,7 @@ import { Database } from '@/types/database'
 import QuestionSection from './QuestionSection'
 import { Button } from '@/components/ui/button'
 import { CheckCircle2, X } from 'lucide-react'
-import { STAGE_UNIT_SCORES, computeSectionScore, type Stage, type Dimension } from '@/lib/scoring-utils'
+import { PERSONAL_SCORING_VERSION, scorePersonal7D, computeSectionScore } from '@/lib/scoring-utils'
 import type { CampaignDiagnosisContext, CampaignQuestion } from '@/lib/campaign-diagnosis'
 
 type Question = Database['public']['Tables']['questions']['Row'] | CampaignQuestion
@@ -72,11 +72,11 @@ export default function DiagnosisForm({
                 id: key,
                 title: sectionTitle || getDimensionTitle(key),
                 desc: getDimensionDesc(key),
-                maxScore: groups[key]?.reduce((sum, q) => sum + ('max_score' in q && typeof q.max_score === 'number' ? q.max_score : q.score_weight || 1), 0) || 0,
+                maxScore: !campaignContext ? 100 : groups[key]?.reduce((sum, q) => sum + ('max_score' in q && typeof q.max_score === 'number' ? q.max_score : q.score_weight || 1), 0) || 0,
                 questions: groups[key] || []
             }
         }).filter(s => s.questions.length > 0)
-    }, [questions])
+    }, [questions, campaignContext])
 
     const draftKey = useMemo(
         () => `bizdive_diagnosis_draft:${userId || profile.email || 'guest'}:${campaignContext?.assignmentId || projectId || 'individual'}:${round}`,
@@ -107,24 +107,17 @@ export default function DiagnosisForm({
     }, [answers, currentStep, draftKey, draftReady])
 
     // Calculate scores
-    const { totalScore, sectionScores, sectionMaxScores } = useMemo(() => {
+    const calculation = useMemo(() => {
+        if (!campaignContext) return scorePersonal7D(questions, answers)
         const calculatedSectionScores: Record<string, number> = {}
-        const earnedScores: Record<string, number> = {}
         const maxScores: Record<string, number> = {}
         let scoreSum = 0
 
-        const userStage = ((profile?.stage as string) || 'P') as Stage
-        const unitScores = STAGE_UNIT_SCORES[userStage] || STAGE_UNIT_SCORES['P']
-
         sections.forEach(sec => {
-            const unitScore = unitScores[sec.id as Dimension] || 1.0
-
-            // Map questions to { points, checked } for utility
             if (campaignContext?.scoringType === 'rubric_scale_v1') {
                 const earned = sec.questions.reduce((sum, question) => sum + (typeof answers[question.id] === 'number' ? Number(answers[question.id]) : 0), 0)
                 const maximum = sec.questions.reduce((sum, question) => sum + ('max_score' in question && typeof question.max_score === 'number' ? question.max_score : 0), 0)
                 calculatedSectionScores[sec.id] = maximum > 0 ? Math.round((earned / maximum) * 1000) / 10 : 0
-                earnedScores[sec.id] = earned
                 maxScores[sec.id] = maximum
                 scoreSum += calculatedSectionScores[sec.id]
                 return
@@ -133,7 +126,7 @@ export default function DiagnosisForm({
             const items = sec.questions.map((q) => {
                 const questionKey = q.id
                 const checked = answers[questionKey] === true
-                return { points: campaignContext ? q.score_weight : unitScore, checked }
+                return { points: q.score_weight, checked }
             })
 
             const result = computeSectionScore(items)
@@ -142,7 +135,6 @@ export default function DiagnosisForm({
             calculatedSectionScores[sec.id] = result.score
 
             // Raw Scores for Detailed Breakdown
-            earnedScores[sec.id] = result.earned
             maxScores[sec.id] = result.total
 
             // Total Score for Result (Sum of all Earned Points)
@@ -154,7 +146,7 @@ export default function DiagnosisForm({
             sectionScores: calculatedSectionScores,
             sectionMaxScores: maxScores
         }
-    }, [answers, sections, profile, campaignContext])
+    }, [answers, sections, questions, campaignContext])
 
     const handleAnswerChange = (questionId: string, value: boolean | number) => {
         setAnswers(prev => ({
@@ -182,6 +174,11 @@ export default function DiagnosisForm({
             alert('모든 문항의 평가 기준을 선택해주세요.')
             return
         }
+        if (!calculation) {
+            alert('문항이나 답변 구성이 달라졌습니다. 진단 문항을 다시 확인해 주세요.')
+            return
+        }
+        const { totalScore, sectionScores, sectionMaxScores } = calculation
         if (!campaignContext && totalScore === 0) {
             alert('최소 1개 이상의 문항에 응답해주세요.')
             return
@@ -220,6 +217,7 @@ export default function DiagnosisForm({
             sessionStorage.setItem(attemptKey, attempt)
             const preview = {
                 answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
+                scoringVersion: PERSONAL_SCORING_VERSION,
                 userId, round, projectId, attempt, source,
             }
             sessionStorage.setItem('bizdive_report_preview', JSON.stringify(preview))
@@ -292,6 +290,7 @@ export default function DiagnosisForm({
             <div className="bg-white border-b border-slate-100">
                 <div className="max-w-3xl mx-auto px-4 py-4">
                     <p className="mb-3 text-center text-[11px] font-medium text-slate-400" aria-live="polite">
+                        {!campaignContext && <span className="block text-sm text-slate-700 mb-1">각 영역은 10문항입니다. 현재 해당하는 항목을 선택하면 한 항목당 10점씩 반영됩니다.</span>}
                         진행 내용이 현재 브라우저에 자동 저장됩니다.
                     </p>
                     <div className="flex items-center justify-between gap-2">

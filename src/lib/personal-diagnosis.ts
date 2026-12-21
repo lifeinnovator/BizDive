@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
-import { computeSectionScore, getGrade, STAGE_UNIT_SCORES, type Dimension, type Stage } from './scoring-utils'
+import { getGrade, scorePersonal7D, PERSONAL_SCORING_VERSION } from './scoring-utils'
 import { questionFingerprint } from './question-fingerprint'
 
 type Member = { id: string, email?: string }
@@ -46,22 +46,9 @@ export async function savePersonal(db: Firestore, user: Member | null, input: Su
             throw Error('PROFILE')
         }
         const questions = await load({stage, industry})
-        const ids = new Set(questions.map(q => q.id))
-        if (questions.length !== 70 || ids.size !== 70 || Object.keys(answers).some(key => !ids.has(key))
-            || await questionFingerprint(questions) !== source) throw Error('CHANGED')
-        const scores: Record<string, number> = {}
-        let earned = 0
-        const units = STAGE_UNIT_SCORES[stage as Stage]
-        for (const dimension of Object.keys(units) as Dimension[]) {
-            const section = questions.filter(q => q.dimension === dimension)
-            if (section.length !== 10) throw Error('CHANGED')
-            const result = computeSectionScore(section.map(q => ({
-                points: units[dimension], checked: answers[q.id] === true,
-            })))
-            scores[dimension] = result.score
-            earned += result.earned
-        }
-        const total = Math.round(earned * 10) / 10
+        const result = scorePersonal7D(questions, answers)
+        if (!result || await questionFingerprint(questions) !== source) throw Error('CHANGED')
+        const { totalScore: total, sectionScores: scores } = result
         if (!owner.exists && registration) {
             tx.create(profile, {
                 id: user.id, role: 'user', group_id: null, project_id: null,
@@ -75,6 +62,7 @@ export async function savePersonal(db: Firestore, user: Member | null, input: Su
             id: record.id, user_id: user.id, respondent_user_id: user.id,
             project_id: owner.get('project_id') ?? null, round, responses: answers,
             diagnosis_stage: stage, diagnosis_industry: industry,
+            scoring_version: PERSONAL_SCORING_VERSION,
             total_score: total, dimension_scores: scores, stage_result: getGrade(total),
             submission_hash: fingerprint, source_hash: source, created_at: FieldValue.serverTimestamp(),
         })
