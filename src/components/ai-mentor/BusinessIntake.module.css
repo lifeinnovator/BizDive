@@ -1,0 +1,87 @@
+.intake,.summary{min-width:0;overflow-wrap:anywhere;word-break:keep-all;text-align:left;font-size:14px;line-height:1.6}
+.intake{border-block:1px solid var(--line);margin:16px 0;container-type:inline-size}
+.toggle,.actions,.check,.reading>div,.scale{display:flex;align-items:center;gap:8px}
+.toggle,.scale,.reading>div{justify-content:space-between}
+.toggle{padding:11px 0;width:100%;text-align:left;flex-wrap:wrap}
+.toggle span,.scale,.reading span,.summary p,.body>p{font-size:13px;color:#515963}
+.body,.summary{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.body{padding:4px 0 18px}
+.body p,.summary p{margin:0}
+.body [role=alert]{color:#9c321c}
+.grid,.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{grid-template-columns:minmax(155px,1.2fr) repeat(2,minmax(0,1fr))}
+.body input:not([type=checkbox]),.body select{display:block;width:100%;min-width:0;margin-top:3px;border:1px solid #c9cfd4;border-radius:7px;padding:7px;color:var(--ink);background:white}
+.check input{flex:none;width:17px;height:17px;accent-color:var(--focus)}
+.actions{flex-wrap:wrap}
+.body details{border-block:1px solid var(--line)}
+.body summary{cursor:pointer;padding:10px 0}
+.body details[open]{padding-bottom:12px}
+.body .check{min-width:0;min-height:36px;cursor:pointer}
+.check span{min-width:0;white-space:pre-wrap}
+.advice{display:grid;gap:5px;padding:16px;background:var(--nav);border-radius:10px}
+.advice b{color:var(--focus);font-size:13px}
+.advice strong+b,.advice small{margin-top:8px}
+.advice small,.body div>p{font-size:13px;color:#515963}
+@media (max-width:600px){
+  .body .check,.body select,.body button,.body input:not([type=checkbox]){min-height:44px}
+}
+.summary{font-variant-numeric:tabular-nums;gap:8px}
+.summary strong{font-size:17px}
+.track{height:8px;background:#e8edf3;margin:4px 0}
+.track div{height:100%;background:var(--focus)}
+.question{background:var(--nav);padding:12px;border-radius:8px}
+.question b{display:block}
+.preliminaryGroup{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
+.preliminaryGroup legend{font-weight:700;padding:0 4px}
+.preliminaryQuestion{display:block;min-width:0;margin:8px 0}
+.consultation{display:grid;gap:10px;margin:0 0 22px;padding:18px;background:var(--nav);border-radius:10px;overflow-wrap:anywhere;word-break:keep-all}
+.consultation h3{font-size:15px;color:var(--focus);outline-offset:3px;scroll-margin-block:18px}
+.consultation p{font-size:17px;font-weight:700;line-height:1.65}
+.consultation small{display:block;font-size:13px;color:#515963}
+.consultation fieldset{min-width:0;border:0;padding:0}
+.consultation legend{font-weight:700;font-size:15px;padding:0}
+.consultation summary{cursor:pointer}
+.consultation form,.consultation .actions{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.consultation input{flex:1;min-width:100px;border:1px solid #c9cfd4;border-radius:7px;background:white;padding:6px}
+.examples,.replay{margin:14px 0 20px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+.examples summary{cursor:pointer;font-weight:700;color:var(--focus);padding-block:10px}
+.examples small,.replay small{display:block;color:#515963;font-size:13px}
+.examples .actions,.replay .actions{display:flex;gap:8px;margin-top:10px}
+.replay{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
+.replay h3{font-size:15px;color:var(--focus);scroll-margin-top:16px}
+.replay p{font-size:16px}
+.transferText p{white-space:pre-line}
+.replay strong{display:block;font-size:14px;margin-bottom:3px}
+.replay [role=status] strong{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.replay .followupActions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+.replay aside{background:var(--nav);padding:14px 16px;border-radius:8px}
+.replay aside strong{color:var(--focus)}
+.replay button,.examples button,.examples summary{min-height:44px}
+@media (max-width:600px){
+  .consultation{padding:13px;grid-template-columns:minmax(0,1fr)}
+  .consultation button,.consultation summary{min-height:44px}
+}
+@container (max-width:440px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row label:first-child{grid-column:1/-1}
+  .toggle{gap:2px}
+}
+
+/* 선택형 정보는 가볍게, 펼친 질문과 요약은 읽기 쉽게 구분한다. */
+.toggle{min-height:48px;padding:13px 0}
+.toggle b{font-size:15px}
+.toggle span,.body>p,.summary p{font-size:14px;line-height:1.65}
+.body{gap:16px;padding:6px 0 22px}
+.body input:not([type=checkbox]),.body select{min-height:44px;padding:9px 10px}
+.preliminaryGroup{border-radius:6px;padding:16px;gap:12px}
+.preliminaryGroup legend{font-size:15px}
+.preliminaryQuestion{margin:6px 0;line-height:1.65}
+.summary{padding:14px 0;border-top:1px solid var(--line)}
+.consultation{border-left:3px solid #a8b4c2;border-radius:0 8px 8px 0}
+.consultation h3,.replay h3{font-size:16px;color:var(--ink)}
+.replay [role=status] strong{font-size:14px}
+@media(max-width:600px){.preliminaryGroup{padding:13px}.consultation p,.replay p{font-size:15px;line-height:1.7}}
+.replay [role=status]{overflow-wrap:anywhere;word-break:keep-all}
+.replay [role=status] p{line-height:1.75}
+.replay .actions button{min-height:44px}

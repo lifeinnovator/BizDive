@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { afterSignup, serviceReturn } from '@/lib/service-return';
 import Link from 'next/link';
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithCustomToken, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
@@ -14,6 +15,7 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
   const [providers,setProviders]=useState<SocialProvider[]>([]),[provider,setProvider]=useState<SocialProvider|null>(null);
   const [intent,setIntent]=useState<SocialIntent>('login'),[terms,setTerms]=useState(false),[privacy,setPrivacy]=useState(false);
   const [connect,setConnect]=useState(false),[needLogin,setNeedLogin]=useState(false),[agreed,setAgreed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [linkedReturn,setLinkedReturn]=useState<string | null>(null);
   const finishing=useRef(false);
   useEffect(()=>{
     void (async()=>{try{
@@ -35,8 +37,8 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
       const user=await signInWithCustomToken(auth,data.token);await confirmServerSession(await user.user.getIdToken());
       if(data.intent!=='reauth-google')try{recordRecentLogin(localStorage,data.provider as SocialProvider)}catch{/* optional */}
       let next='/dashboard';
-      if(data.intent!=='reauth-google')try{const saved=sessionStorage.getItem('bd-social-return');if(saved==='/report/preview'||saved==='/diagnosis')next=saved;sessionStorage.removeItem('bd-social-return')}catch{/* optional */}
-      window.location.replace(data.intent==='reauth-google'?'/login?social=connect':data.intent==='signup'?'/onboarding':next);
+      if(data.intent!=='reauth-google')try{const saved=sessionStorage.getItem('bd-social-return');next=serviceReturn(saved);sessionStorage.removeItem('bd-social-return')}catch{/* optional */}
+      window.location.replace(data.intent==='reauth-google'?'/login?social=connect':data.intent==='signup'?afterSignup(next):next);
     }catch{
       await signOut(auth).catch(()=>{});await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
       setMessage('로그인 상태를 확인하지 못했습니다. 간편 로그인으로 다시 확인해 주세요.');window.history.replaceState(null,'','/login');
@@ -48,7 +50,7 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
     setBusy(true);setMessage('');
     try{
       const next=new URLSearchParams(window.location.search).get('next');
-      if(intent!=='link')try{if(next==='/report/preview'||next==='/diagnosis')sessionStorage.setItem('bd-social-return',next);else sessionStorage.removeItem('bd-social-return')}catch{/* optional */}
+      if(intent!=='link')try{sessionStorage.setItem('bd-social-return',serviceReturn(next))}catch{/* optional */}
       const response=await fetch('/api/auth/social/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,intent,termsAccepted:intent==='signup'&&terms,privacyAccepted:intent==='signup'&&privacy,linkAccepted:intent==='link'&&agreed})});
       const data:unknown=await response.json();if(!response.ok||!data||typeof data!=='object'||!('authorization' in data)||typeof data.authorization!=='string')throw Error();
       const target=new URL(data.authorization),expected=new URL(destinations[provider]);if(target.origin!==expected.origin||target.pathname!==expected.pathname)throw Error();
@@ -59,6 +61,12 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
     if(!agreed||busy)return;setBusy(true);setMessage('');
     try{const response=await fetch('/api/auth/social/link',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({agreed:true})});const data:unknown=await response.json();
       if(!response.ok||!data||typeof data!=='object'||!('linked' in data)||data.linked!==true)throw Error();
+      let destination='/dashboard';
+      try {
+        destination=serviceReturn(sessionStorage.getItem('bd-social-return'));
+        sessionStorage.removeItem('bd-social-return');
+      } catch { /* A missing return address must not undo a successful link. */ }
+      setLinkedReturn(destination);
       setConnect(false);setNeedLogin(false);window.history.replaceState(null,'','/login');setMessage('현재 계정에 간편 로그인을 연결했습니다. 다음부터 연결한 방법으로 로그인할 수 있습니다.');
     }catch{setMessage('연결을 확인하지 못했습니다. 기존 계정의 로그인 상태를 확인하거나 고객 지원에 문의해 주세요.')}
     finally{setBusy(false)}
@@ -95,6 +103,7 @@ export default function SocialProduction({recentLogin=null}:{recentLogin?:LoginM
         {intent==='signup'&&<><label><input type="checkbox" checked={terms} onChange={event=>setTerms(event.target.checked)} disabled={busy}/> <Link href="/terms">이용약관</Link>에 동의합니다.</label><label><input type="checkbox" checked={privacy} onChange={event=>setPrivacy(event.target.checked)} disabled={busy}/> <Link href="/privacy">개인정보 처리</Link>에 동의합니다.</label></>}
         <button type="button" className={styles.socialSubmit} disabled={busy||(intent==='signup'&&(!terms||!privacy))||(intent==='link'&&!agreed)} onClick={()=>void start()}>{busy?'확인 중':intent==='link'?`${names[provider]} 연결`:`${names[provider]}로 ${intent==='signup'?'가입':'로그인'}`}</button></>}
     </>}
+    {linkedReturn&&<Link href={linkedReturn}>연결한 계정으로 계속하기</Link>}
     {busy&&<p role="status">로그인 상태를 확인하고 있습니다.</p>}{message&&<p role="status">{message}</p>}
   </section>;
 }

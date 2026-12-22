@@ -1,7 +1,3 @@
-import { Database } from '@/types/database'
-
-type Question = Database['public']['Tables']['questions']['Row']
-
 // 허용된 스테이지 및 차원 리터럴 타입 — 잘못된 키 사용 시 컴파일 타임에 검출
 export type Stage = 'P' | 'E' | 'V' | 'M'
 export type Dimension = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7'
@@ -63,4 +59,68 @@ export function getGrade(score: number): string {
     if (score >= GRADE_THRESHOLDS.B) return 'B'
     if (score >= GRADE_THRESHOLDS.C) return 'C'
     return 'D'
+}
+
+const mean7D = (sum: number) => Math.round(sum * 10 / PERSONAL_DIMENSIONS.length) / 10
+
+export const PERSONAL_SCORING_VERSION = 'personal-7d-mean-v1'
+export const PERSONAL_DIMENSIONS = ['D1','D2','D3','D4','D5','D6','D7'] as const
+
+// The same checklist calculation is used for the preview and the authoritative save.
+export function scorePersonal7D(questions: readonly { id: string, dimension: string }[], answers: Record<string, boolean | number>) {
+    const ids = new Set(questions.map(q => q.id))
+    if (questions.length !== 70 || ids.size !== 70 ||
+        Object.entries(answers).some(([id, value]) => !ids.has(id) || typeof value !== 'boolean')) return null
+    const sectionScores: Record<string, number> = {}
+    const sectionMaxScores: Record<string, number> = {}
+    let sum = 0
+    for (const key of PERSONAL_DIMENSIONS) {
+        const section = questions.filter(q => q.dimension === key)
+        if (section.length !== 10) return null
+        const score = section.filter(q => answers[q.id] === true).length * 10
+        sectionScores[key] = score
+        sectionMaxScores[key] = 100
+        sum += score
+    }
+    return { sectionScores, sectionMaxScores, totalScore: mean7D(sum) }
+}
+
+export type SavedDiagnosis = {
+    scoring_version?: string
+    campaign_id?: string
+    assignment_id?: string
+    template_version_id?: string
+    scoring_model_type?: string
+    stage_result?: string
+    source_hash?: string
+    diagnosis_stage?: string
+    diagnosis_industry?: string
+    total_score?: number
+    dimension_scores?: Record<string, number>
+}
+
+export function scoreBasis(record: SavedDiagnosis) {
+    if (record.campaign_id || record.assignment_id || record.template_version_id || record.scoring_model_type) return '기관 배점'
+    return record.scoring_version === PERSONAL_SCORING_VERSION ? '7영역 평균' : '저장 당시 기준'
+}
+
+export function savedGrade(record: SavedDiagnosis) {
+    const grade = typeof record.stage_result === 'string' ? record.stage_result.trim() : ''
+    return /^[SABCD]$/.test(grade) ? grade + ' 등급' : grade || '등급 미기록'
+}
+
+export function comparableScores(current: SavedDiagnosis, prior?: SavedDiagnosis | null) {
+    if (!prior || scoreBasis(current) !== '7영역 평균' || scoreBasis(prior) !== '7영역 평균'
+        || !current.source_hash || current.source_hash !== prior.source_hash
+        || !current.diagnosis_stage || current.diagnosis_stage !== prior.diagnosis_stage
+        || !current.diagnosis_industry || current.diagnosis_industry !== prior.diagnosis_industry) return false
+    return [current, prior].every(record => {
+        let sum = 0
+        for (const key of PERSONAL_DIMENSIONS) {
+            const n = record.dimension_scores?.[key]
+            if (typeof n !== 'number' || n < 0 || n > 100 || n % 10 !== 0) return false
+            sum += n
+        }
+        return record.total_score === mean7D(sum)
+    })
 }

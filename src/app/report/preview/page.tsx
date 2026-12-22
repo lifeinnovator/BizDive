@@ -12,10 +12,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
-import { FEEDBACK_DB, getGradeInfo } from '@/data/feedback'
-import { ROADMAP_PRESCRIPTIONS } from '@/data/roadmapData'
-import { getGrade } from '@/lib/scoring-utils'
-import { CheckCircle2, HelpCircle, ArrowLeft, Save, Loader2, Lock, Phone, X, User, Mail, Building2 } from 'lucide-react'
+import { getGradeInfo } from '@/data/feedback'
+import { getPrescription } from '@/utils/roadmapEngine'
+import { validScore } from '@/utils/diagnosisInterpretation'
+import { PERSONAL_SCORING_VERSION, PERSONAL_DIMENSIONS } from '@/lib/scoring-utils'
+import { CheckCircle2, ArrowLeft, Loader2, Lock, Phone, X, User, Mail, Building2 } from 'lucide-react'
 import {
     Dialog,
     DialogContent,
@@ -43,6 +44,9 @@ interface PreviewData {
     userId: string
     round: number
     projectId: string | null
+    scoringVersion?: string
+    campaignId?: string
+    templateVersionId?: string
     recordId?: string | null
     source?: string
     attempt?: string
@@ -107,14 +111,16 @@ export default function ReportPreviewPage() {
     }
 
     const { totalScore, sectionScores, sectionMaxScores, profile, isGuest } = data
+    const assigned = Boolean(data.campaignId || data.templateVersionId)
+    const isMean = !assigned && data.scoringVersion === PERSONAL_SCORING_VERSION
     const stageInfo = getGradeInfo(
         totalScore, 
         sectionScores, 
-        profile.stage || 'P', 
-        profile.industry || 'I'
+        profile.stage || '',
+        profile.industry || ''
     )
-    const profileStageLabel = STAGE_LABELS[profile.stage || ''] || profile.stage || ''
-    const profileIndustryLabel = INDUSTRY_LABELS[profile.industry || ''] || profile.industry || ''
+    const profileStageLabel = STAGE_LABELS[profile.stage || ''] || profile.stage || '단계 미확인'
+    const profileIndustryLabel = INDUSTRY_LABELS[profile.industry || ''] || profile.industry || '산업 미확인'
 
     const updatePreview = (next: PreviewData) => {
         setData(next)
@@ -128,7 +134,7 @@ export default function ReportPreviewPage() {
         try {
             if (!preview.recordId) {
                 if (!preview.attempt || !preview.source) {
-                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. 대시보드에서 저장 내역을 확인해 주세요.' })
+                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. MY BizDive에서 저장 내역을 확인해 주세요.' })
                     return
                 }
                 const result = await submitPersonal({
@@ -143,8 +149,8 @@ export default function ReportPreviewPage() {
             }
             sessionStorage.removeItem('bizdive_report_preview')
             sessionStorage.removeItem('bizdive_guest')
-            router.push('/dashboard')
-            router.refresh()
+            // Discard the pre-login route cache after registration and the confirmed save.
+            window.location.replace('/dashboard')
         } catch {
             setData({ ...preview, saveError: '저장 완료를 확인하지 못했습니다. 같은 화면에서 다시 저장해 주세요.' })
         } finally {
@@ -211,15 +217,15 @@ export default function ReportPreviewPage() {
         <div className="min-h-screen bg-slate-50 pb-12 print:bg-white print:pb-0">
             {/* Nav Header — identical to report/[id]/page.tsx */}
             <header className="bg-white/80 backdrop-blur-md border-b sticky top-0 z-50 print:hidden">
-                <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                <div className="max-w-7xl mx-auto min-h-16 py-2 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
                     <div className="flex items-center gap-3">
                         <button onClick={() => router.back()} className="p-2 -ml-2 rounded-xl hover:bg-slate-100 transition-colors">
                             <ArrowLeft className="h-5 w-5 text-slate-600" />
                         </button>
-                        <Link href="/" className="flex flex-col hover:opacity-80 transition-opacity">
+                        <Link prefetch={false} href={isGuest ? "/" : "/dashboard"} className="min-w-0 flex flex-col hover:opacity-80 transition-opacity">
                             <h1 className="text-[16px] sm:text-[17px] font-bold text-slate-900 leading-tight flex items-center gap-2 sm:gap-3">
                                 <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-6 sm:h-8 w-auto" />
-                                <span className="border-l border-gray-300 pl-2 sm:pl-3">상세 진단 결과</span>
+                                <span className="sr-only sm:not-sr-only sm:border-l sm:border-gray-300 sm:pl-3">상세 진단 결과</span>
                             </h1>
                             <span className="text-[11px] text-slate-400 font-medium mt-0.5">
                                 {profile.company_name} | {profile.user_name} | {new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
@@ -235,7 +241,7 @@ export default function ReportPreviewPage() {
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">진단 결과 저장 및 회원가입</DialogTitle>
                         <DialogDescription className="text-xs font-normal text-slate-500">
-                            진단 결과를 저장하고 대시보드에서 관리하기 위해 정보를 확인해주세요.
+                            진단 결과를 저장하고 MY BizDive에서 관리하기 위해 정보를 확인해주세요.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -347,7 +353,7 @@ export default function ReportPreviewPage() {
                             <div>
                                 <div className="flex items-center gap-3 mb-2">
                                     <Badge variant="secondary" className="bg-white/20 text-white hover:bg-white/30 border-none text-xs">
-                                        {getGrade(totalScore)} 등급
+                                        {assigned ? '기관 배점' : isMean ? '7영역 평균' : '이전 배점'}
                                     </Badge>
                                     <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
                                         {profileStageLabel} | {profileIndustryLabel}
@@ -357,14 +363,14 @@ export default function ReportPreviewPage() {
                                     {stageInfo.stageName}
                                 </h2>
                                 <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                    {stageInfo.shortDesc}
+                                    {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : stageInfo.shortDesc}
                                 </p>
                             </div>
                             <div className="mt-6 md:mt-0 text-right">
-                                <span className="block text-xs text-slate-400 font-medium uppercase tracking-wider">Total Score</span>
+                                <span className="block text-xs text-slate-400 font-medium uppercase tracking-wider">종합 점수</span>
                                 <div className="flex items-baseline justify-end gap-2">
                                     <span className="text-4xl font-extrabold text-white tracking-tight">{totalScore.toFixed(1)}</span>
-                                    <span className="text-lg text-slate-400 font-medium">/ 100.0</span>
+                                    <span className="text-lg text-slate-400 font-medium">{isMean ? '/ 100.0' : ''}</span>
                                 </div>
                             </div>
                         </div>
@@ -382,12 +388,13 @@ export default function ReportPreviewPage() {
                             </h3>
                             <p className="leading-relaxed text-[14px]">
                                 {stageInfo.diagnosis}
+                                    {isMean && <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">S 90점 이상 · A 80점대 · B 70점대 · C 60점대 · D 60점 미만</span>}
                             </p>
                         </div>
 
                         <div className="mb-6">
                             <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                전문가 제언
+                                다음 점검 제안
                             </h3>
                             <p className="leading-relaxed text-[14px]">
                                 {stageInfo.suggestion}
@@ -421,11 +428,11 @@ export default function ReportPreviewPage() {
                                         <div className="p-2 bg-white rounded-xl shadow-sm border border-indigo-100 text-indigo-600">
                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
                                         </div>
-                                        <span className="text-xl font-bold tracking-tight">7-Dimension 밸런스</span>
+                                        <span className="text-xl font-bold tracking-tight">7개 영역별 점수</span>
                                     </div>
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent className="flex justify-center py-10">
+                            <CardContent className="flex justify-center px-2 sm:px-6 py-10">
                                 <DiagnosisRadarChart sectionScores={sectionScores} />
                             </CardContent>
                         </Card>
@@ -442,14 +449,13 @@ export default function ReportPreviewPage() {
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="p-6 space-y-7">
-                            {['D1', 'D2', 'D4', 'D3', 'D5', 'D6', 'D7'].map((dim, idx) => {
-                                const score = sectionScores[dim]
-                                const maxScore = sectionMaxScores[dim] || 15
+                            {PERSONAL_DIMENSIONS.map((dim, idx) => {
+                                const score = sectionScores?.[dim]
+                                if (!validScore(score)) return <p key={dim}>{DIMENSION_KR[dim]} · 점수 미확인</p>
+                                const maxScore = isMean ? 100 : sectionMaxScores?.[dim] || 100
                                 const rawScore = (score / 100) * maxScore
 
-                                const prescriptions = ROADMAP_PRESCRIPTIONS[dim] || []
-                                const match = prescriptions.find(p => score >= p.min && score <= p.max)
-                                const feedback = match ? match.advice : "분석 데이터가 충분하지 않습니다."
+                                const feedback = getPrescription(dim, score)
 
                                 return (
                                     <div key={dim} className="group">
@@ -480,7 +486,7 @@ export default function ReportPreviewPage() {
                                             <div className="flex-shrink-0 mt-0.5 text-amber-500">
                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
                                             </div>
-                                            <p className="font-medium opacity-90">{feedback}</p>
+                                            <p className="font-medium opacity-90">{isMean && Number.isInteger(score / 10) && <span className="block font-semibold mb-1">10개 중 {score / 10}개 선택</span>}{feedback}</p>
                                         </div>
                                     </div>
                                 )
@@ -498,6 +504,7 @@ export default function ReportPreviewPage() {
                             <p className="text-slate-300 text-sm mb-6 opacity-90 font-medium">
                                 {data.recordId ? '내 계정에 진단 결과가 저장되었습니다.' : isGuest ? '가입 후 내 계정에서 진단 결과를 다시 볼 수 있습니다.' : '아직 저장 완료를 확인하지 못했습니다.'}
                             </p>
+                            {!isMean && !assigned && !data.recordId && <p className="mb-4 text-amber-200">이 미리보기는 이전 배점입니다. 새로 저장하면 7개 영역의 평균으로 채점합니다. 이미 저장한 결과는 그대로 유지됩니다.</p>}
                             {data.saveError && <p role="alert" className="mb-4 text-amber-200">{data.saveError}</p>}
                             {data.login && <Link className="mb-4 block text-white underline" href="/login?next=%2Freport%2Fpreview">다시 로그인하기</Link>}
                             <Button
@@ -505,7 +512,7 @@ export default function ReportPreviewPage() {
                                 disabled={isSaving || regLoading}
                                 className="bg-white text-slate-900 hover:bg-slate-100 font-bold h-11 px-8 rounded-xl border-none shadow-lg text-sm"
                             >
-                                {isSaving ? "저장 중..." : data.recordId ? "대시보드에서 보기" : "진단 결과 저장하기"}
+                                {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
                             </Button>
                         </div>
                     </div>

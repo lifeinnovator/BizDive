@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import {
     Radar,
     RadarChart,
@@ -10,6 +10,7 @@ import {
     ResponsiveContainer,
 } from 'recharts'
 
+import { assessDimensions } from '@/utils/diagnosisInterpretation'
 import { ITEMIZED_DIMENSION_KR } from '@/data/feedback'
 
 interface RadarChartProps {
@@ -19,17 +20,19 @@ interface RadarChartProps {
 
 const SECTIONS = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
 
+const subscribe = () => () => {}
+
 export default function DiagnosisRadarChart({ sectionScores, previousScores }: RadarChartProps) {
-    const [mounted, setMounted] = useState(false)
+    const [compact, setCompact] = useState(true)
+    const mounted = useSyncExternalStore(subscribe, () => true, () => false)
 
-    useEffect(() => {
-        setMounted(true)
-    }, [])
-
+    if (!assessDimensions(sectionScores).complete) {
+        return <p className="p-4 text-sm text-slate-600">일곱 영역의 점수가 모두 확인될 때 방사형 그래프를 표시합니다.</p>
+    }
     const chartData = SECTIONS.map((key) => ({
         subject: ITEMIZED_DIMENSION_KR[key] || key,
-        A: sectionScores[key] || 0,
-        B: previousScores ? (previousScores[key] || 0) : 0,
+        A: sectionScores[key],
+        B: previousScores?.[key],
         fullMark: 100,
     }))
 
@@ -39,12 +42,12 @@ export default function DiagnosisRadarChart({ sectionScores, previousScores }: R
 
     return (
         <div className="w-full h-[320px]">
-            <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={chartData}>
+            <ResponsiveContainer width="100%" height="100%" onResize={width => setCompact(width < 360)}>
+                <RadarChart cx="50%" cy="50%" outerRadius={compact ? "50%" : "70%"} data={chartData}>
                     <PolarGrid stroke="hsl(210, 40%, 90%)" />
                     <PolarAngleAxis
                         dataKey="subject"
-                        tick={{ fill: 'hsl(215, 25%, 27%)', fontSize: 12, fontWeight: 'bold' }}
+                        tick={{ fill: 'hsl(215, 25%, 27%)', fontSize: compact ? 10 : 12, fontWeight: 'bold' }}
                     />
                     <PolarRadiusAxis
                         angle={30}
@@ -84,7 +87,7 @@ export default function DiagnosisRadarChart({ sectionScores, previousScores }: R
                     </div>
                     <div className="flex items-center gap-1">
                         <div className="w-3 h-3 bg-indigo-600/40 border border-indigo-600 rounded-full"></div>
-                        <span className="text-indigo-700 font-medium">현재 역량</span>
+                        <span className="text-indigo-700 font-medium">현재 진단</span>
                     </div>
                 </div>
             )}
