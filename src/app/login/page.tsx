@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { serviceReturn } from '@/lib/service-return';
 import Link from 'next/link';
 import { signInEmail } from '@/lib/email-login';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,6 @@ import { readRecentLogin, recordRecentLogin, type LoginMethod } from '@/lib/auth
 import SocialProduction from './SocialProduction';
 
 export default function LoginPage() {
-    const router = useRouter();
 
     // Mode: 'login' (returning, default), 'guest' (new), or 'reset' (password reset)
     const [mode, setMode] = useState<'guest' | 'login' | 'reset'>('login');
@@ -32,8 +31,17 @@ export default function LoginPage() {
     const [resetSuccess, setResetSuccess] = useState<string | null>(null);
     const [recentLogin, setRecentLogin] = useState<LoginMethod | null>(null);
 
+    const [loginTitle, setLoginTitle] = useState('로그인');
+
     // Load preferences only when browser storage is available
     React.useEffect(() => {
+        const route = new URLSearchParams(window.location.search).get('next');
+        if (route && route !== '/login?social=connect') {
+            const target = serviceReturn(route);
+            setLoginTitle(target.startsWith('/report/') ? '진단 결과 확인을 위한 로그인'
+                : target === '/enterprise-diagnosis' || target.startsWith('/diagnosis?') ? '지원사업 진단 로그인'
+                : target.startsWith('/diagnosis/expert?') ? '진단위원 로그인' : 'MY BizDive 로그인');
+        }
         try {
             const savedEmail = localStorage.getItem('bizdive_remembered_email');
             if (savedEmail) { setEmail(savedEmail); setRememberEmail(true); }
@@ -112,11 +120,8 @@ export default function LoginPage() {
                 } catch { /* Browser storage is optional. */ }
 
                 const requestedPath = new URLSearchParams(window.location.search).get('next');
-                const safePath = requestedPath?.startsWith('/') && !requestedPath.startsWith('//') && !/[\\\x00-\x1f]/.test(requestedPath)
-                    ? requestedPath
-                    : '/dashboard';
-                router.push(safePath);
-                router.refresh();
+                const safePath = requestedPath === '/login?social=connect' ? requestedPath : serviceReturn(requestedPath);
+                window.location.replace(safePath);
             }
         } catch {
             setError('로그인 중 오류가 발생했습니다.');
@@ -139,7 +144,7 @@ export default function LoginPage() {
                     </Link>
                     <div className="text-center">
                         <CardTitle className="text-xl font-bold text-foreground">
-                            {mode === 'reset' ? '비밀번호 재설정' : '로그인'}
+                            {mode === 'reset' ? '비밀번호 재설정' : loginTitle}
                         </CardTitle>
                         <CardDescription className="mt-1 text-sm text-muted-foreground">
                             {mode === 'reset' 

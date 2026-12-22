@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase-server'
+import { afterSignup } from '@/lib/service-return'
 import { redirect } from 'next/navigation'
 import DiagnosisWrapper from '@/components/diagnosis/DiagnosisWrapper'
 import Link from 'next/link'
@@ -16,6 +17,11 @@ export default async function DiagnosisPage({ searchParams }: DiagnosisPageProps
     // 1. Check Auth (Do NOT redirect if null, enable Guest mode)
     const { data: { user } } = await supabase.auth.getUser()
 
+    const projectId = typeof params.projectId === 'string' ? params.projectId : null
+    const assignmentId = typeof params.assignmentId === 'string' ? params.assignmentId : null
+    const query = new URLSearchParams({ projectId: projectId || '', round: typeof params.round === 'string' ? params.round : '1' })
+    if (assignmentId) query.set('assignmentId', assignmentId)
+    const nextPath = '/diagnosis?' + query.toString()
     if (user) {
         // AUTH USER FLOW
         // 2. Fetch Profile
@@ -27,13 +33,11 @@ export default async function DiagnosisPage({ searchParams }: DiagnosisPageProps
 
         if (!profile || !profile.stage) {
             // Profile incomplete?
-            return redirect('/onboarding')
+            return redirect(afterSignup(nextPath))
         }
 
-        const projectId = typeof params.projectId === 'string' ? params.projectId : null
         const parsedRound = typeof params.round === 'string' ? Number.parseInt(params.round, 10) : 1
         const round = Number.isInteger(parsedRound) && parsedRound > 0 ? parsedRound : 1
-        const assignmentId = typeof params.assignmentId === 'string' ? params.assignmentId : null
         const campaignContext = projectId ? await getCampaignDiagnosisContext(user.id, projectId, round, assignmentId) : null
         if (projectId && !campaignContext) {
             return <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6"><div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h1 className="text-xl font-bold text-slate-900">기업진단을 시작할 수 없습니다</h1><p className="mt-3 text-sm leading-6 text-slate-500">본인 기업에 배정된 진행 중 진단인지, 이미 제출한 진단인지 확인해주세요.</p><Link href="/enterprise-diagnosis" className="mt-6 inline-flex rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">기업진단 목록으로</Link></div></main>
@@ -55,11 +59,7 @@ export default async function DiagnosisPage({ searchParams }: DiagnosisPageProps
             />
         )
     } else {
-        const projectId = typeof params.projectId === 'string' ? params.projectId : null
-        const round = typeof params.round === 'string' ? params.round : '1'
-        const assignmentId = typeof params.assignmentId === 'string' ? params.assignmentId : ''
         if (projectId) {
-            const nextPath = `/diagnosis?projectId=${encodeURIComponent(projectId)}&round=${encodeURIComponent(round)}${assignmentId ? `&assignmentId=${encodeURIComponent(assignmentId)}` : ''}`
             return redirect(`/login?next=${encodeURIComponent(nextPath)}`)
         }
 

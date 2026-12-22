@@ -30,7 +30,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
 
         // 1. Get current user
         const { data: { user } } = await supabase.auth.getUser()
-        if (!user) return redirect('/login')
+        if (!user) return redirect('/login?next=' + encodeURIComponent('/report/' + encodeURIComponent(id)))
 
         // 2. Fetch record and current user's profile in parallel for security checks
         const [recordRes, currentUserRes] = await Promise.all([
@@ -159,7 +159,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                             <Link href="/dashboard" className="p-2 -ml-2 rounded-full hover:bg-slate-100 transition-colors">
                                 <ArrowLeft className="h-5 w-5 text-slate-600" />
                             </Link>
-                            <Link href="/" className="flex flex-col hover:opacity-80 transition-opacity">
+                            <Link href="/dashboard" className="flex flex-col hover:opacity-80 transition-opacity">
                                 <h1 className="text-[16px] sm:text-[17px] font-bold text-gray-900 leading-tight flex items-center gap-2 sm:gap-3">
                                     <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-6 sm:h-8 w-auto" />
                                     <span className="border-l border-gray-300 pl-2 sm:pl-3">상세 진단 결과</span>

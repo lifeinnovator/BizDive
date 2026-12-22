@@ -32,7 +32,7 @@ const Footer = () => {
                     <div className="flex flex-col gap-4">
                         <h4 className="text-slate-900 font-bold text-sm">서비스</h4>
                         <div className="flex flex-col gap-3 text-[13px] text-slate-500 font-medium">
-                            <Link href="/onboarding" prefetch={false} className="hover:text-indigo-600 transition-colors">무료 진단</Link>
+                            <Link href="/#services" prefetch={false} className="hover:text-indigo-600 transition-colors">서비스 안내</Link>
                             <Link href="/about" className="hover:text-indigo-600 transition-colors">서비스 소개</Link>
                             <Link href="/consultation/apply" prefetch={false} className="hover:text-indigo-600 transition-colors">전문가 상담</Link>
                         </div>

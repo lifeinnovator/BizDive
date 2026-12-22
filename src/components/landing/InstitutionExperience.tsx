@@ -5,7 +5,7 @@ const phases = [
 ]
 
 const InstitutionExperience = () => (
-    <section className="bg-slate-950 px-6 py-20 text-white sm:py-28 md:px-12">
+    <section id="institutions" className="scroll-mt-20 bg-slate-950 px-6 py-20 text-white sm:py-28 md:px-12">
         <div className="mx-auto max-w-7xl">
             <div className="flex flex-col items-start gap-1 sm:gap-4">
                 <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-1.5 text-[13px] font-bold uppercase tracking-[0.1em] text-emerald-400">For Institutions</span>
@@ -20,7 +20,8 @@ const InstitutionExperience = () => (
                     </article>
                 ))}
             </div>
-            <a href="https://admin.bizdive.kr" className="mt-8 inline-flex min-h-11 items-center border border-indigo-400/40 px-5 py-3 text-sm font-bold text-indigo-200 transition hover:bg-indigo-500/10 hover:text-white">기관용 운영 솔루션 보기 →</a>
+            <a href="https://admin.bizdive.kr" className="mt-8 inline-flex min-h-11 items-center border border-indigo-400/40 px-5 py-3 text-sm font-bold text-indigo-200 transition hover:bg-indigo-500/10 hover:text-white">기관 담당자 로그인 →</a>
+            <a href="/admin/demo" className="inline-flex min-h-11 items-center px-5 py-3 text-sm font-bold text-white underline underline-offset-4">기관용 데모 체험</a>
         </div>
     </section>
 )

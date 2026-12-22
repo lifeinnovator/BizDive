@@ -1,3 +1,5 @@
+import { createClient } from '@/lib/supabase-server'
+import typography from './service-font.module.css'
 import { faqs } from '@/data/faqs';
 
 // Import Landing Components
@@ -10,7 +12,10 @@ import BannerSection from '@/components/landing/BannerSection';
 import FAQSection from '@/components/landing/FAQSection';
 import Footer from '@/components/landing/Footer';
 
-export default function Home() {
+export default async function Home() {
+  const client = await createClient()
+  const { data: { user } } = await client.auth.getUser()
+  const member = Boolean(user)
   // FAQ Schema for SEO/GEO
   const faqSchema = {
     "@context": "https://schema.org",
@@ -26,7 +31,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans selection:bg-indigo-900 selection:text-white">
+    <div className={typography.service + " min-h-screen bg-slate-50 break-keep selection:bg-indigo-900 selection:text-white"}>
       {/* Structured Data */}
       <script
         type="application/ld+json"
@@ -34,15 +39,15 @@ export default function Home() {
       />
       
       {/* Navigation */}
-      <NavigationBar />
+      <NavigationBar member={member} />
       
       {/* Main Content Sections (Server Composed) */}
       <main>
-        <Hero />
-        <UserPathSelection />
+        <Hero member={member} />
+        <UserPathSelection member={member} />
         <FounderExperience />
+        <BannerSection member={member} />
         <InstitutionExperience />
-        <BannerSection />
         <FAQSection />
       </main>
       

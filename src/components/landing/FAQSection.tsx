@@ -1,7 +1,7 @@
 import { faqs } from '@/data/faqs'
 
 const FAQSection = () => (
-  <section className="border-b border-indigo-50 bg-slate-50/30 px-6 py-20 sm:py-28 md:px-12">
+  <section id="faq" className="scroll-mt-20 border-b border-indigo-50 bg-slate-50/30 px-6 py-20 sm:py-28 md:px-12">
     <div className="mx-auto max-w-4xl">
       <div className="mb-12 text-center sm:mb-16">
         <span className="mb-4 block text-xs font-bold uppercase tracking-widest text-indigo-600">FAQ</span>
