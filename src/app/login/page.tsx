@@ -2,19 +2,18 @@
 'use client'
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { serviceReturn } from '@/lib/service-return';
 import Link from 'next/link';
 import { signInEmail } from '@/lib/email-login';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Mail, Lock, AlertCircle, Loader2, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react';
 import styles from './login.module.css';
 import { readRecentLogin, recordRecentLogin, type LoginMethod } from '@/lib/auth-session-bridge';
 import SocialProduction from './SocialProduction';
 
 export default function LoginPage() {
-    const router = useRouter();
 
     // Mode: 'login' (returning, default), 'guest' (new), or 'reset' (password reset)
     const [mode, setMode] = useState<'guest' | 'login' | 'reset'>('login');
@@ -32,12 +31,25 @@ export default function LoginPage() {
     const [resetSuccess, setResetSuccess] = useState<string | null>(null);
     const [recentLogin, setRecentLogin] = useState<LoginMethod | null>(null);
 
+    const [hasSocial, setHasSocial] = useState(false);
+    const [showEmail, setShowEmail] = useState(false);
+    const [loginTitle, setLoginTitle] = useState('로그인');
+
     // Load preferences only when browser storage is available
     React.useEffect(() => {
+        const route = new URLSearchParams(window.location.search).get('next');
+        if (route && route !== '/login?social=connect') {
+            const target = serviceReturn(route);
+            setLoginTitle(target.startsWith('/report/') ? '진단 결과 확인을 위한 로그인'
+                : target === '/enterprise-diagnosis' || target.startsWith('/diagnosis?') ? '지원사업 진단 로그인'
+                : target.startsWith('/diagnosis/expert?') ? '진단위원 로그인' : 'MY BizDive 로그인');
+        }
         try {
             const savedEmail = localStorage.getItem('bizdive_remembered_email');
             if (savedEmail) { setEmail(savedEmail); setRememberEmail(true); }
-            setRecentLogin(readRecentLogin(localStorage));
+            const recent = readRecentLogin(localStorage);
+            setRecentLogin(recent);
+            if (recent === 'email' || route === '/login?social=connect') setShowEmail(true);
         } catch { /* Browser storage is optional. */ }
     }, []);
 
@@ -112,11 +124,8 @@ export default function LoginPage() {
                 } catch { /* Browser storage is optional. */ }
 
                 const requestedPath = new URLSearchParams(window.location.search).get('next');
-                const safePath = requestedPath?.startsWith('/') && !requestedPath.startsWith('//') && !/[\\\x00-\x1f]/.test(requestedPath)
-                    ? requestedPath
-                    : '/dashboard';
-                router.push(safePath);
-                router.refresh();
+                const safePath = requestedPath === '/login?social=connect' ? requestedPath : serviceReturn(requestedPath);
+                window.location.replace(safePath);
             }
         } catch {
             setError('로그인 중 오류가 발생했습니다.');
@@ -128,35 +137,40 @@ export default function LoginPage() {
     return (
         <div className={`flex min-h-screen items-center justify-center bg-slate-50 p-4 ${styles.page}`}>
             <Card className={`w-full max-w-md mx-auto ${styles.card}`}>
-                <CardHeader>
+                <CardHeader className="px-4 pt-6 pb-4 sm:px-8 sm:pt-8">
                     <Link href="/" className="hover:opacity-80 transition-opacity flex justify-center">
                         <img
                             src="/BizDive_Logo_Confirm.png"
                             alt="BizDive Logo"
-                            className="h-14 sm:h-18 w-auto mb-6"
+                            className="h-11 sm:h-14 max-w-full w-auto object-contain mb-1"
                             onError={(e) => (e.currentTarget.style.display = 'none')}
                         />
                     </Link>
-                    <div className="text-center">
-                        <CardTitle className="text-xl font-bold text-foreground">
-                            {mode === 'reset' ? '비밀번호 재설정' : '로그인'}
-                        </CardTitle>
-                        <CardDescription className="mt-1 text-sm text-muted-foreground">
+                    <div className={`text-center ${styles.loginIntro}`}>
+                        <h1 className="text-2xl font-bold leading-snug tracking-tight text-[var(--bd-ink)]">
+                            {mode === 'reset' ? '비밀번호 재설정' : loginTitle}
+                        </h1>
+                        <CardDescription className="mt-2 break-keep text-balance text-sm leading-relaxed text-[var(--bd-text)]">
                             {mode === 'reset' 
                                 ? '가입할 때 사용한 이메일을 입력해 주세요.'
-                                : '기존 회원은 이전에 사용한 방법으로 로그인해 주세요.'}
+                                : recentLogin ? '이전에 사용한 로그인 방법을 선택해 주세요.' : '기업진단과 상담 기록을 한곳에서 확인하세요.'}
                         </CardDescription>
                     </div>
                 </CardHeader>
 
-                <CardContent className="space-y-6 pt-4">
-                    {mode !== 'reset' && <SocialProduction recentLogin={recentLogin} />}
+                <CardContent className="space-y-5 px-4 pt-1 pb-6 sm:px-8 sm:pb-8">
+                    {mode !== 'reset' && <SocialProduction recentLogin={recentLogin} onAvailable={setHasSocial} />}
                     {mode !== 'reset' ? (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                            <div className={styles.emailHeading}><h2>이메일로 로그인</h2>{recentLogin === 'email' && <span className={styles.socialRecent}>최근 로그인</span>}</div>
+                        <div className={styles.emailArea}>
+                            {hasSocial && <div className={styles.divider}>또는</div>}
+                            <div className={styles.emailHeading}>
+                                {hasSocial ? <button type="button" aria-expanded={showEmail} aria-controls="email-fields" onClick={() => setShowEmail(!showEmail)}>
+                                    <Mail size={18} aria-hidden="true" />이메일로 로그인
+                                </button> : <h2>이메일로 로그인</h2>}{recentLogin === 'email' && <span className={styles.socialRecent}>최근 로그인</span>}</div>
+                            <div className={styles.emailFields} id="email-fields" hidden={hasSocial && !showEmail}>
                             <label htmlFor="login-email" className={styles.label}>이메일</label>
                             <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--bd-text)]" />
                                 <Input
                                     id="login-email"
                                     type="email"
@@ -170,21 +184,21 @@ export default function LoginPage() {
                             </div>
                             <label htmlFor="login-password" className={styles.label}>비밀번호</label>
                             <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--bd-text)]" />
                                 <Input
                                     id="login-password"
                                     type={showPassword ? 'text' : 'password'}
                                     placeholder="비밀번호"
                                     value={password}
                                     onChange={(e) => { setPassword(e.target.value); setCredentialFailure(false); setError(null); }}
-                                    className="pl-10 pr-10 h-11"
+                                    className="pl-10 pr-12 h-11"
                                     onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                                     disabled={loading}
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-[var(--bd-text)] transition-colors hover:text-foreground"
                                     aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
                                     aria-pressed={showPassword}
                                 >
@@ -226,7 +240,7 @@ export default function LoginPage() {
                             )}
 
                             {resetSuccess && (
-                                <div className="flex items-center gap-2 text-emerald-600 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                                <div className="flex items-center gap-2 text-emerald-800 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
                                     <CheckCircle className="h-4 w-4 flex-shrink-0" />
                                     <span>{resetSuccess}</span>
                                 </div>
@@ -245,11 +259,12 @@ export default function LoginPage() {
                                     </>
                                 ) : '로그인'}
                             </Button>
+                            </div>
                         </div>
                     ) : (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                        <div className="space-y-4">
                             <label htmlFor="reset-email" className={styles.label}>가입 이메일</label><div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--bd-text)]" />
                                 <Input
                                     id="reset-email"
                                     type="email"
@@ -261,7 +276,7 @@ export default function LoginPage() {
                                 />
                             </div>
 
-                            <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+                            <p className="rounded-xl border border-[var(--bd-edge)] bg-[var(--bd-base)] p-3 text-sm leading-relaxed text-[var(--bd-text)]">
                                 가입한 주소로만 재설정 링크가 발송됩니다. 이메일을 받으면 링크를 열어 새 비밀번호를 설정해 주세요.
                             </p>
 
@@ -273,7 +288,7 @@ export default function LoginPage() {
                             )}
 
                             {resetSuccess && (
-                                <div role="status" className="flex items-center gap-2 text-emerald-600 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                                <div role="status" className="flex items-center gap-2 text-emerald-800 text-sm bg-emerald-50 p-3 rounded-lg border border-emerald-100">
                                     <CheckCircle className="h-4 w-4 flex-shrink-0" />
                                     <span>{resetSuccess}</span>
                                 </div>
@@ -295,7 +310,7 @@ export default function LoginPage() {
                                 <Button
                                     variant="ghost"
                                     onClick={() => { setMode('login'); setError(null); setResetSuccess(null); }}
-                                    className="w-full h-11 font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center gap-2"
+                                    className="w-full min-h-11 h-auto rounded-xl whitespace-normal font-semibold text-slate-600 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center gap-2"
                                     disabled={loading}
                                 >
                                     <ArrowLeft size={16} />

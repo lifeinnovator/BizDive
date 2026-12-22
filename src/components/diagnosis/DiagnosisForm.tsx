@@ -9,7 +9,7 @@ import { Database } from '@/types/database'
 import QuestionSection from './QuestionSection'
 import { Button } from '@/components/ui/button'
 import { CheckCircle2, X } from 'lucide-react'
-import { STAGE_UNIT_SCORES, computeSectionScore, type Stage, type Dimension } from '@/lib/scoring-utils'
+import { PERSONAL_SCORING_VERSION, scorePersonal7D, computeSectionScore } from '@/lib/scoring-utils'
 import type { CampaignDiagnosisContext, CampaignQuestion } from '@/lib/campaign-diagnosis'
 
 type Question = Database['public']['Tables']['questions']['Row'] | CampaignQuestion
@@ -72,11 +72,11 @@ export default function DiagnosisForm({
                 id: key,
                 title: sectionTitle || getDimensionTitle(key),
                 desc: getDimensionDesc(key),
-                maxScore: groups[key]?.reduce((sum, q) => sum + ('max_score' in q && typeof q.max_score === 'number' ? q.max_score : q.score_weight || 1), 0) || 0,
+                maxScore: !campaignContext ? 100 : groups[key]?.reduce((sum, q) => sum + ('max_score' in q && typeof q.max_score === 'number' ? q.max_score : q.score_weight || 1), 0) || 0,
                 questions: groups[key] || []
             }
         }).filter(s => s.questions.length > 0)
-    }, [questions])
+    }, [questions, campaignContext])
 
     const draftKey = useMemo(
         () => `bizdive_diagnosis_draft:${userId || profile.email || 'guest'}:${campaignContext?.assignmentId || projectId || 'individual'}:${round}`,
@@ -107,24 +107,17 @@ export default function DiagnosisForm({
     }, [answers, currentStep, draftKey, draftReady])
 
     // Calculate scores
-    const { totalScore, sectionScores, sectionMaxScores } = useMemo(() => {
+    const calculation = useMemo(() => {
+        if (!campaignContext) return scorePersonal7D(questions, answers)
         const calculatedSectionScores: Record<string, number> = {}
-        const earnedScores: Record<string, number> = {}
         const maxScores: Record<string, number> = {}
         let scoreSum = 0
 
-        const userStage = ((profile?.stage as string) || 'P') as Stage
-        const unitScores = STAGE_UNIT_SCORES[userStage] || STAGE_UNIT_SCORES['P']
-
         sections.forEach(sec => {
-            const unitScore = unitScores[sec.id as Dimension] || 1.0
-
-            // Map questions to { points, checked } for utility
             if (campaignContext?.scoringType === 'rubric_scale_v1') {
                 const earned = sec.questions.reduce((sum, question) => sum + (typeof answers[question.id] === 'number' ? Number(answers[question.id]) : 0), 0)
                 const maximum = sec.questions.reduce((sum, question) => sum + ('max_score' in question && typeof question.max_score === 'number' ? question.max_score : 0), 0)
                 calculatedSectionScores[sec.id] = maximum > 0 ? Math.round((earned / maximum) * 1000) / 10 : 0
-                earnedScores[sec.id] = earned
                 maxScores[sec.id] = maximum
                 scoreSum += calculatedSectionScores[sec.id]
                 return
@@ -133,7 +126,7 @@ export default function DiagnosisForm({
             const items = sec.questions.map((q) => {
                 const questionKey = q.id
                 const checked = answers[questionKey] === true
-                return { points: campaignContext ? q.score_weight : unitScore, checked }
+                return { points: q.score_weight, checked }
             })
 
             const result = computeSectionScore(items)
@@ -142,7 +135,6 @@ export default function DiagnosisForm({
             calculatedSectionScores[sec.id] = result.score
 
             // Raw Scores for Detailed Breakdown
-            earnedScores[sec.id] = result.earned
             maxScores[sec.id] = result.total
 
             // Total Score for Result (Sum of all Earned Points)
@@ -154,7 +146,7 @@ export default function DiagnosisForm({
             sectionScores: calculatedSectionScores,
             sectionMaxScores: maxScores
         }
-    }, [answers, sections, profile, campaignContext])
+    }, [answers, sections, questions, campaignContext])
 
     const handleAnswerChange = (questionId: string, value: boolean | number) => {
         setAnswers(prev => ({
@@ -182,6 +174,11 @@ export default function DiagnosisForm({
             alert('모든 문항의 평가 기준을 선택해주세요.')
             return
         }
+        if (!calculation) {
+            alert('문항이나 답변 구성이 달라졌습니다. 진단 문항을 다시 확인해 주세요.')
+            return
+        }
+        const { totalScore, sectionScores, sectionMaxScores } = calculation
         if (!campaignContext && totalScore === 0) {
             alert('최소 1개 이상의 문항에 응답해주세요.')
             return
@@ -220,6 +217,7 @@ export default function DiagnosisForm({
             sessionStorage.setItem(attemptKey, attempt)
             const preview = {
                 answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
+                scoringVersion: PERSONAL_SCORING_VERSION,
                 userId, round, projectId, attempt, source,
             }
             sessionStorage.setItem('bizdive_report_preview', JSON.stringify(preview))
@@ -250,21 +248,21 @@ export default function DiagnosisForm({
     const isLastStep = currentStep === sections.length - 1
 
     return (
-        <div className="min-h-screen bg-slate-50/50 flex flex-col">
+        <div className="min-h-screen flex flex-col bg-[var(--bd-base)] text-[var(--bd-ink)] break-keep [overflow-wrap:anywhere]">
 
             {/* Focus Header */}
-            <header className="bg-white/80 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50">
-                <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-3 sm:gap-4 hover:opacity-80 transition-opacity">
-                        <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-8 sm:h-10 w-auto flex-shrink-0" />
-                        <div className="border-l border-slate-200 pl-3 sm:pl-4 min-w-0">
-                            <h1 className="text-[13px] sm:text-[14px] font-bold text-slate-700 tracking-tight mb-0.5 truncate">
+            <header className="bg-white border-b border-[var(--bd-edge)] sticky top-0 z-50">
+                <div className="max-w-5xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+                    <Link href={isGuest ? "/" : "/dashboard"} className="flex items-center min-h-11 min-w-0 gap-2 sm:gap-4 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--bd-action)]">
+                        <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-8 w-16 sm:w-28 sm:h-10 shrink-0 object-contain" />
+                        <div className="border-l border-[var(--bd-edge)] pl-2 sm:pl-4 min-w-0">
+                            <h1 className="text-[13px] sm:text-base font-bold tracking-tight leading-tight mb-0.5">
                                 7D 기업경영 심층자가진단
                             </h1>
-                            <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
-                                <span>{profile.company_name}</span>
+                            <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--bd-text)]">
+                                <span className="truncate">{profile.company_name}</span>
                                 <span className="opacity-30">|</span>
-                                <span>{profile.user_name || profile.name}</span>
+                                <span className="truncate">{profile.user_name || profile.name}</span>
                                 <span className="opacity-30 hidden sm:inline">|</span>
                                 <span className="hidden sm:inline">{dateStr}</span>
                             </div>
@@ -276,33 +274,34 @@ export default function DiagnosisForm({
                             size="icon"
                             onClick={() => {
                                 if (confirm('진단을 중단하고 메인으로 돌아가시겠습니까? 진행 내용은 현재 브라우저 탭에 임시 저장됩니다.')) {
-                                    router.push('/')
+                                    router.push(isGuest ? '/' : '/dashboard')
                                 }
                             }}
-                            className="rounded-xl hover:bg-slate-100"
+                            className="h-11 w-11 rounded-xl hover:bg-[var(--bd-selected)] focus-visible:ring-2 focus-visible:ring-[var(--bd-action)]"
                             aria-label="진단을 중단하고 메인으로 돌아가기"
                         >
-                            <X className="h-5 w-5 text-slate-400" />
+                            <X className="h-5 w-5 text-[var(--bd-text)]" />
                         </Button>
                     </div>
                 </div>
             </header>
 
             {/* Progress Indicator */}
-            <div className="bg-white border-b border-slate-100">
+            <div className="bg-white border-b border-[var(--bd-edge)]">
                 <div className="max-w-3xl mx-auto px-4 py-4">
-                    <p className="mb-3 text-center text-[11px] font-medium text-slate-400" aria-live="polite">
+                    <p className="mb-3 text-left sm:text-center text-[13px] leading-relaxed text-[var(--bd-text)]" aria-live="polite">
+                        {!campaignContext && <span className="block text-sm text-[var(--bd-ink)] mb-1">각 영역은 10문항입니다. 현재 해당하는 항목을 선택하면 한 항목당 10점씩 반영됩니다.</span>}
                         진행 내용이 현재 브라우저에 자동 저장됩니다.
                     </p>
                     <div className="flex items-center justify-between gap-2">
                         {sections.map((sec, idx) => (
-                            <div key={sec.id} className="flex-1 flex flex-col items-center gap-2">
-                                <div className={`w-full h-1.5 rounded-full transition-all duration-500 ${
-                                    idx < currentStep ? 'bg-indigo-600' :
-                                    idx === currentStep ? 'bg-indigo-500' : 'bg-slate-200'
+                            <div key={sec.id} aria-current={idx === currentStep ? 'step' : undefined} className="min-w-0 flex-1 flex flex-col items-center gap-1">
+                                <div className={`w-full h-1.5 rounded-full ${
+                                    idx < currentStep ? 'bg-[var(--bd-field)]' :
+                                    idx === currentStep ? 'bg-[var(--bd-action)]' : 'bg-[var(--bd-edge)]'
                                 }`} />
-                                <span className={`text-[10px] font-bold ${
-                                    idx <= currentStep ? 'text-indigo-600' : 'text-slate-400'
+                                <span className={`text-xs sm:text-sm ${
+                                    idx === currentStep ? 'font-bold text-[var(--bd-hover)] underline underline-offset-2' : 'text-[var(--bd-text)]'
                                 }`}>
                                     {sec.id}
                                 </span>
@@ -312,27 +311,14 @@ export default function DiagnosisForm({
                 </div>
             </div>
 
-            <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-8 sm:py-12 pb-32">
+            <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 pt-5 sm:pt-8 pb-12">
                 {campaignContext && (
-                    <div className="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50 px-5 py-4">
-                        <p className="text-xs font-bold uppercase tracking-wide text-indigo-600">{campaignContext.assessmentType === 'expert' ? '진단위원 진단' : '기업 자가진단'} · {campaignContext.round}차{campaignContext.roundTitle ? ` · ${campaignContext.roundTitle}` : ''}</p>
+                    <div className="mb-4 rounded-[18px] border border-[var(--bd-edge)] bg-[var(--bd-selected)] px-4 py-3">
+                        <p className="text-sm font-bold text-[var(--bd-hover)]">{campaignContext.assessmentType === 'expert' ? '진단위원 진단' : '기업 자가진단'} · {campaignContext.round}차{campaignContext.roundTitle ? ` · ${campaignContext.roundTitle}` : ''}</p>
                         <p className="mt-1 font-semibold text-slate-900">{campaignContext.campaignName}</p>
                     </div>
                 )}
-                <div className="space-y-8 animate-fade-in-up" key={currentStep}>
-                        {/* Chapter Title */}
-                        <div className="bg-white border border-slate-100 p-8 sm:p-10 rounded-3xl shadow-soft">
-                            <div className="inline-flex items-center justify-center bg-indigo-50 text-indigo-700 px-4 py-1.5 rounded-full text-sm font-bold mb-4">
-                                Chapter {currentStep + 1} of {sections.length}
-                            </div>
-                            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-4 tracking-tight">
-                                {currentSection.title}
-                            </h2>
-                            <p className="text-slate-500 text-base leading-relaxed">
-                                {currentSection.desc}
-                            </p>
-                        </div>
-
+                <div className="space-y-5" key={currentStep}>
                         {/* Questions */}
                         <div>
                             <QuestionSection
@@ -344,12 +330,12 @@ export default function DiagnosisForm({
                         </div>
 
                         {/* Navigation Actions */}
-                        <div className="flex items-center justify-between pt-8">
+                        <div className="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:justify-between">
                             <Button
                                 variant="outline"
                                 onClick={handlePrevStep}
                                 disabled={currentStep === 0}
-                                className="rounded-xl px-6 py-6 font-semibold border-slate-200 text-slate-600 hover:bg-slate-50"
+                                className="h-12 rounded-xl px-5 font-bold border-[var(--bd-field)] bg-white text-[var(--bd-hover)] hover:bg-[var(--bd-selected)] focus-visible:ring-2 focus-visible:ring-[var(--bd-action)]"
                             >
                                 이전 단계
                             </Button>
@@ -357,7 +343,7 @@ export default function DiagnosisForm({
                             {!isLastStep ? (
                                 <Button
                                     onClick={handleNextStep}
-                                    className="rounded-xl px-8 py-6 bg-slate-900 text-white font-semibold hover:bg-slate-800 shadow-lg shadow-slate-200"
+                                    className="h-auto min-h-12 whitespace-normal rounded-xl px-6 bg-[var(--bd-action)] text-white font-bold hover:bg-[var(--bd-hover)] shadow-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--bd-action)]"
                                 >
                                     다음 단계로
                                 </Button>
@@ -365,7 +351,7 @@ export default function DiagnosisForm({
                                 <Button
                                     onClick={handleViewReport}
                                     disabled={saving || !draftReady || Object.keys(answers).length === 0}
-                                    className="rounded-xl px-8 py-6 bg-indigo-600 text-white font-bold hover:bg-indigo-700 shadow-xl shadow-indigo-200 transition-all"
+                                    className="h-auto min-h-12 whitespace-normal rounded-xl px-6 bg-[var(--bd-action)] text-white font-bold hover:bg-[var(--bd-hover)] shadow-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--bd-action)]"
                                 >
                                     <div className="flex items-center gap-2">
                                         <CheckCircle2 size={20} />

@@ -70,17 +70,17 @@ export default function DiagnosisWrapper({ initialQuestions, user, profile, isGu
 
     if (loading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="flex flex-col items-center gap-4">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    <p className="text-muted-foreground">진단 문항을 준비 중입니다...</p>
+            <div className="min-h-screen flex items-center justify-center bg-[var(--bd-base)]">
+                <div role="status" className="flex flex-col items-center gap-4">
+                    <Loader2 className="h-8 w-8 motion-safe:animate-spin text-[var(--bd-action)]" />
+                    <p className="text-[var(--bd-text)]">진단 문항을 준비 중입니다...</p>
                 </div>
             </div>
         )
     }
 
     if (!questions.length) {
-        return <div>문항 데이터가 없습니다. 다시 시도해주세요.</div>
+        return <div role="alert" className="mx-auto my-12 max-w-md break-keep rounded-[18px] border border-[var(--bd-edge)] bg-white p-6 text-center text-[var(--bd-ink)]">문항 데이터가 없습니다. 다시 시도해주세요.</div>
     }
 
     return (

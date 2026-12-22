@@ -4,14 +4,14 @@ import { ArrowLeft } from "lucide-react";
 export default function AboutService() {
     return (
         <div className="min-h-screen bg-slate-50 py-20 px-6 md:px-12 selection:bg-indigo-900 selection:text-white">
-            <div className="max-w-4xl mx-auto bg-white border border-slate-200 p-10 md:p-16 shadow-sm">
+            <div className="max-w-4xl mx-auto bg-white border border-slate-200 break-keep p-5 sm:p-10 md:p-16 shadow-sm">
                 <Link href="/" className="inline-flex items-center gap-2 text-indigo-600 font-bold mb-10 hover:text-indigo-800 transition-colors">
                     <ArrowLeft className="w-4 h-4" />
                     돌아가기
                 </Link>
 
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mb-4">
-                    서비스 정보
+                    BizDive 소개
                 </h1>
                 <p className="text-slate-500 text-sm mb-12">Cube Inspiration Group., Co., Ltd.</p>
 
@@ -24,11 +24,15 @@ export default function AboutService() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">제공 서비스 (BizDive)</h2>
+                        <h2 className="text-xl font-bold text-slate-900 mb-3">AI 경영컨설팅 &amp; 창업멘토링</h2>
+                        <p>비즈다이브는 기업 대표와 예비창업자가 사업의 현황을 살펴보고, 지금 가장 먼저 할 일을 정하도록 돕습니다.</p>
                         <ul className="list-disc pl-5 mt-2 space-y-2">
-                            <li><strong>스타트업 진단 및 컴퍼니 빌딩:</strong> 7차원의 입체적 진단 모델을 통해 비즈니스의 현재 상태를 분석하고 맞춤형 성장 리포트를 발급합니다.</li>
-                            <li><strong>기관 파트너 통합 관리 시스템:</strong> 창업 지원 기관 및 엑셀러레이터가 포트폴리오 기업의 성장 추이를 관리하고, 진단 결과를 바탕으로 효과적인 멘토링 매칭을 진행할 수 있는 대시보드를 제공합니다.</li>
+                            <li>7D 기업경영진단으로 우리 기업의 강점과 보완할 영역을 확인합니다.</li>
+                            <li>영업, 사업계획서 검토, 창업 아이디어 검증 등 필요한 주제로 전문가 상담을 신청합니다.</li>
+                            <li>MY BizDive에서 저장한 진단 리포트를 다시 확인하고 기업정보를 관리합니다.</li>
+                            <li>지원기관은 별도 관리 화면에서 참여기업의 진단과 멘토링을 관리합니다.</li>
                         </ul>
+                        <Link href="/#services" className="mt-4 inline-block font-bold text-indigo-700 underline underline-offset-4">고민별 서비스 살펴보기</Link>
                     </section>
 
                     <section>

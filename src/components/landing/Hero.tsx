@@ -1,43 +1,73 @@
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
-import Image from 'next/image';
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 
-const Hero = () => {
+const example = [
+    ['시장 기회', 78], ['문제 정의', 85], ['해결 가치', 90], ['실행 역량', 68],
+    ['기술/구현', 73], ['비즈니스 모델', 40], ['성장 전략', 62],
+] as const
+
+function point(index: number, value: number) {
+    const angle = index * Math.PI * 2 / example.length
+    return [180 + Math.sin(angle) * value, 135 - Math.cos(angle) * value].map(n => Math.round(n * 10) / 10)
+}
+
+function ReportSample() {
     return (
-        <section className="relative pt-28 pb-16 sm:pt-36 sm:pb-24 px-6 md:px-12 bg-white flex flex-col items-center justify-center text-center min-h-[70vh] sm:min-h-[75vh] selection:bg-indigo-900 selection:text-white border-b border-indigo-50">
-            <div className="mx-auto w-full max-w-5xl">
-                <div className="flex items-center justify-center gap-2 mb-6">
-                    <span className="bg-indigo-50 text-indigo-600 px-4 py-1.5 rounded-full text-sm font-bold tracking-tight border border-indigo-100 flex items-center gap-2 shadow-sm">
-                        <Image src="/favicon.png" alt="" width={16} height={16} className="opacity-80" />
-                        BizDive - 7D 기업경영 심층자가진단
-                    </span>
+        <figure className="mx-auto w-full max-w-[470px] rounded-3xl border border-indigo-100 bg-white p-4 shadow-elevated sm:p-7">
+            <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                <strong className="text-base tracking-tight text-indigo-950 sm:text-lg">7D 기업경영진단</strong>
+                <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">가상 기업 예시</span>
+            </figcaption>
+            <svg className="mx-auto block w-full max-w-[345px]" viewBox="0 0 360 270" role="img" aria-label="예시 그래프. 해결 가치가 가장 높고 비즈니스 모델은 추가 점검이 필요합니다.">
+                {[100, 80, 60, 40, 20].map(r => <polygon key={r} points={example.map((_, i) => point(i, r)).join(' ')} fill="var(--bd-base)" stroke="var(--bd-edge)" />)}
+                {example.map(([name], i) => {
+                    const [x, y] = point(i, 100)
+                    const [tx, ty] = point(i, i === 5 || i === 2 ? 137 : 122)
+                    return <g key={name}>
+                        <line x1={180} y1={135} x2={x} y2={y} stroke="var(--bd-edge)" />
+                        <text x={tx} y={ty + 5} fontSize={14} textAnchor="middle" fontWeight={650} fill={i === 5 ? 'var(--bd-action)' : 'var(--bd-text)'}>{name}</text>
+                    </g>
+                })}
+                <polygon points={example.map(([, value], i) => point(i, value)).join(' ')} fill="var(--bd-action)" fillOpacity={0.14} stroke="var(--bd-action)" strokeWidth={2.5} />
+                {example.map(([name, value], i) => {
+                    const [x, y] = point(i, value)
+                    return <circle key={name} cx={x} cy={y} r={5} fill="var(--bd-action)" stroke="white" strokeWidth={2} />
+                })}
+            </svg>
+            <div className="rounded-xl bg-indigo-50 px-4 pb-1 pt-3 text-sm leading-relaxed">
+                <strong className="text-indigo-700">비즈니스 모델 · 유료 전환</strong>
+                <p className="mt-1 text-base font-bold text-slate-900">“시범 도입 후 왜 유료 계약으로 이어지지 않을까요?”</p>
+                <a href="#example" className="mt-1 inline-flex min-h-11 items-center gap-2 font-bold text-indigo-700 hover:underline">상담 예시 보기 <ArrowRight size={16} aria-hidden /></a>
+            </div>
+        </figure>
+    )
+}
+
+export default function Hero({ member }: { member: boolean }) {
+    return (
+        <section aria-labelledby="service-title" className="border-b border-indigo-100 bg-service-hero">
+            <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[1.2fr_1fr] lg:py-16">
+                <div>
+                    <h1 id="service-title" className="text-[min(9.5vw,3.75rem)] font-bold leading-[1.23] tracking-[-0.055em] text-slate-950 lg:text-[min(4.6vw,3.75rem)]">
+                        우리 회사, <span className="block text-indigo-700">지금 무엇부터 할까요?</span>
+                    </h1>
+                    <p className="mt-6 max-w-[550px] text-base leading-relaxed text-slate-700 sm:text-xl sm:leading-relaxed">
+                        비즈다이브는 기업 대표와 예비창업자를 위한{' '}
+                        <span className="block"><strong className="text-slate-900">AI 경영컨설팅 &amp; 창업멘토링 서비스</strong>입니다.</span>{' '}
+                        <span className="block text-balance">사업의 현황을 진단하고, 무엇부터 실행할지 함께 정합니다.</span>
+                    </p>
+                    <div className="mt-7 flex flex-col gap-3 min-[440px]:flex-row">
+                        <Link href={member ? '/dashboard' : '/onboarding'} prefetch={false} className="inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-indigo-700 px-5 font-bold text-white shadow-md hover:bg-indigo-800">
+                            {member ? 'MY BizDive 이어가기' : '무료 기업진단 시작'} <ArrowRight size={18} aria-hidden />
+                        </Link>
+                        <a href="#services" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 font-bold text-slate-800 hover:border-indigo-600">고민별 서비스 보기</a>
+                    </div>
+                    <p className="mt-4 text-sm leading-relaxed text-slate-600">
+                        <Link href="/consultation/apply" prefetch={false} className="font-bold text-indigo-700 underline underline-offset-4">전문가 상담 신청하기</Link>
+                    </p>
                 </div>
-                <h1 className="text-[36px] sm:text-[48px] lg:text-[76px] font-extrabold tracking-tighter text-indigo-950 leading-[1.2] sm:leading-[1.1] mb-6 sm:mb-8 break-keep">
-                    직관을 넘어, <br />
-                    데이터로 증명하는 <br />
-                    비즈니스 경쟁력
-                </h1>
-                <p className="text-[17px] sm:text-xl text-slate-600 font-medium tracking-tight mb-4 max-w-3xl mx-auto leading-relaxed break-keep">
-                    현재 상태를 7가지 핵심 영역으로 진단하고,<br />
-                    사업 단계에 따라 전문가 의견과 비교하며<br className="hidden sm:block" />
-                    필요한 멘토링과 실행 과제를 연결합니다.
-                </p>
-                <p className="text-base sm:text-lg text-slate-500 font-medium tracking-tight mb-10 sm:mb-14 max-w-2xl mx-auto leading-relaxed break-keep">
-                    참여 중인 지원사업의 진단·멘토링·결과를 한곳에서 확인하세요.
-                </p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                    <Link href="/onboarding" prefetch={false} className="w-full sm:w-auto">
-                        <Button className="h-14 px-10 rounded-none bg-indigo-900 hover:bg-indigo-800 text-white text-[17px] font-bold w-full sm:w-auto flex items-center gap-2 group transition-all shadow-md">
-                            내 성장 진단 시작하기
-                            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                        </Button>
-                    </Link>
-                </div>
-                <p className="mt-5 text-xs font-semibold text-slate-400">지원사업 참여기업은 운영기관에서 안내받은 계정으로 로그인해 주세요.</p>
+                <ReportSample />
             </div>
         </section>
-    );
-};
-
-export default Hero;
+    )
+}

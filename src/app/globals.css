@@ -1,4 +1,5 @@
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+@font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-bold.woff2') format('woff2');font-weight:700;font-display:swap}
 
 @tailwind base;
 @tailwind components;
@@ -7,41 +8,47 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --foreground: var(--slate-900);
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: var(--slate-900);
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
+    --popover-foreground: var(--slate-900);
 
-    --primary: 0 0% 9%;
+    --primary: var(--indigo-700);
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
+    --secondary: var(--indigo-50);
+    --secondary-foreground: var(--indigo-800);
 
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
+    --muted: var(--slate-50);
+    --muted-foreground: var(--slate-600);
 
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
+    --accent: var(--indigo-50);
+    --accent-foreground: var(--indigo-800);
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --border: var(--slate-200);
+    --input: var(--slate-400);
+    --ring: var(--indigo-700);
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
     /* Custom tokens */
-    --indigo-50: 238 100% 97%;
-    --indigo-100: 238 92% 94%;
-    --indigo-500: 238 55% 50%;
-    --indigo-600: 238 55% 45%;
-    --indigo-700: 238 55% 38%;
+    --indigo-50: 217.14 100.00% 95.88%;
+    --indigo-100: 217.5 66.67% 90.59%;
+    --indigo-200: 216.23 84.13% 87.65%;
+    --indigo-300: 217.6 100.00% 85.29%;
+    --indigo-400: 216.26 70.54% 74.71%;
+    --indigo-500: 218.36 48.80% 49.02%;
+    --indigo-600: 218.95 50.89% 43.92%;
+    --indigo-700: 218.85 53.98% 44.31%;
+    --indigo-800: 217.64 60.44% 35.69%;
+    --indigo-900: 216.61 56.19% 20.59%;
+    --indigo-950: 215.77 61.90% 16.47%;
 
     --emerald-50: 151 81% 96%;
     --emerald-500: 160 84% 39%;
@@ -54,32 +61,46 @@
     --rose-500: 355 85% 52%;
     --rose-600: 350 89% 60%;
 
-    --slate-50: 210 40% 98%;
-    --slate-100: 210 40% 96%;
-    --slate-200: 214 32% 91%;
-    --slate-300: 213 27% 84%;
-    --slate-400: 215 20% 65%;
-    --slate-500: 215 16% 47%;
-    --slate-600: 215 19% 35%;
-    --slate-700: 215 25% 27%;
-    --slate-800: 217 33% 17%;
-    --slate-900: 222 47% 11%;
+    --slate-50: 216 100.00% 98.04%;
+    --slate-100: 217.14 100.00% 95.88%;
+    --slate-200: 217.5 66.67% 90.59%;
+    --slate-300: 216.47 40.16% 75.10%;
+    --slate-400: 214.62 23.21% 56.08%;
+    --slate-500: 214.62 23.85% 42.75%;
+    --slate-600: 216.23 25.60% 40.59%;
+    --slate-700: 215.59 35.76% 32.35%;
+    --slate-800: 215.08 48.15% 26.47%;
+    --slate-900: 216.61 56.19% 20.59%;
+    --slate-950: 215.77 61.90% 16.47%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(238 55% 50%) 0%, hsl(280 70% 50%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(210 40% 99%) 100%);
-    --shadow-soft: 0 4px 20px -4px hsl(238 55% 50% / 0.15);
-    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    --shadow-elevated: 0 10px 40px -10px hsl(238 55% 50% / 0.2);
+    /* Shared service roles for modules, SVG and charts */
+    --bd-ink: hsl(var(--slate-900));
+    --bd-text: hsl(var(--slate-600));
+    --bd-action: hsl(var(--indigo-700));
+    --bd-hover: hsl(var(--indigo-800));
+    --bd-field: hsl(var(--slate-400));
+    --bd-edge: hsl(var(--slate-200));
+    --bd-base: hsl(var(--slate-50));
+    --bd-selected: hsl(var(--indigo-50));
+    --bd-paper: #fff;
+    --bd-shadow: 0 14px 40px #3158920e, 0 3px 8px #1c448708;
+    --bd-control-radius: 12px;
+    --bd-card-radius: 18px;
+    --gradient-primary: linear-gradient(135deg, var(--bd-action), var(--bd-hover));
+    --gradient-card: linear-gradient(180deg, var(--bd-paper), var(--bd-base));
+    --shadow-soft: 0 4px 20px -4px #31589220;
+    --shadow-card: var(--bd-shadow);
+    --shadow-elevated: 0 16px 46px -12px #31589230;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-background: var(--slate-50);
+    --sidebar-foreground: var(--slate-900);
+    --sidebar-primary: var(--indigo-700);
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-    --chart-1: 12 76% 61%;
+    --sidebar-accent: var(--indigo-50);
+    --sidebar-accent-foreground: var(--indigo-800);
+    --sidebar-border: var(--slate-200);
+    --sidebar-ring: var(--indigo-700);
+    --chart-1: var(--indigo-700);
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
@@ -137,7 +158,12 @@
   }
 
   html {
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-family: 'Pretendard Local', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid var(--bd-action);
+    outline-offset: 3px;
   }
 
   body {
@@ -146,6 +172,10 @@
 }
 
 @layer utilities {
+  .bg-service-hero {
+    background: radial-gradient(ellipse at 62% 118%, #deebff, transparent 64%), linear-gradient(white, var(--bd-base) 72%, #f1f6fe);
+  }
+
   .text-gradient {
     @apply bg-clip-text text-transparent;
     background-image: var(--gradient-primary);

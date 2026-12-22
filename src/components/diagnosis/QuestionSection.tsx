@@ -34,34 +34,41 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
     onAnswerChange,
 }) => {
     return (
-        <div className="bg-card rounded-2xl shadow-card border border-border p-6 md:p-8 animate-fade-in mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 border-b border-border pb-4">
-                <div>
-                    <span className="text-xs font-bold text-primary uppercase tracking-wide bg-accent px-2 py-1 rounded">
-                        Dimension 0{sectionIndex + 1}
-                    </span>
-                    <h3 className="text-xl font-bold text-foreground mt-2">{section.title}</h3>
-                    <p className="text-sm text-muted-foreground mt-1">{section.desc}</p>
+        <section className="rounded-2xl border border-[var(--bd-edge)] bg-[var(--bd-paper)] shadow-card break-keep [overflow-wrap:anywhere]">
+            <div className="border-b border-[var(--bd-edge)] px-4 py-5 sm:px-7 sm:py-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold tabular-nums">
+                    <span className="text-[var(--bd-action)]">{sectionIndex + 1}번째 영역</span>
+                    <span className="text-[var(--bd-text)]">배점 합계 <strong className="ml-1 text-[var(--bd-ink)]">{section.maxScore}점</strong></span>
                 </div>
-                <div className="mt-4 sm:mt-0 text-right">
-                    <span className="text-xs text-muted-foreground block">배점 합계</span>
-                    <span className="text-lg font-bold text-foreground">{section.maxScore}점</span>
-                </div>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight">{section.title}</h2>
+                <p className="mt-2 text-[15px] leading-relaxed text-[var(--bd-text)]">{section.desc}</p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2 p-2.5 sm:p-5">
                 {section.questions.map((question) => {
                     const questionId = question.id;
                     const isChecked = answers[questionId] === true;
 
                     if (question.rubrics?.length) {
                         return (
-                            <fieldset key={questionId} className="rounded-xl border border-border p-4">
-                                <legend className="px-1 text-sm font-semibold leading-relaxed text-foreground md:text-base">{question.content}</legend>
-                                <div className="mt-3 space-y-2">
+                            <fieldset key={questionId} className="min-w-0 scroll-mt-20 rounded-xl border border-[var(--bd-edge)] p-3 sm:p-4">
+                                <legend className="max-w-full px-1 text-base font-bold leading-relaxed">{question.content}</legend>
+                                <div className="mt-2 space-y-2">
                                     {question.rubrics.map((rubric) => {
                                         const selected = answers[questionId] === rubric.score
-                                        return <label key={rubric.score} className={cn("flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition", selected ? "border-indigo-400 bg-indigo-50" : "border-slate-200 hover:bg-slate-50")}><input type="radio" name={questionId} value={rubric.score} checked={selected} onChange={() => onAnswerChange(questionId, rubric.score)} className="mt-1" /><span className="text-sm leading-6"><strong className="mr-2 text-indigo-600">{rubric.score}점</strong>{rubric.description}</span></label>
+                                        return (
+                                            <label key={rubric.score} className={cn(
+                                                "flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border p-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bd-action)]",
+                                                selected ? "border-[var(--bd-action)] bg-[var(--bd-selected)]" : "border-[var(--bd-edge)] hover:bg-[var(--bd-base)]"
+                                            )}>
+                                                <input type="radio" name={questionId} value={rubric.score} checked={selected}
+                                                    onChange={() => onAnswerChange(questionId, rubric.score)}
+                                                    className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--bd-action)]" />
+                                                <span className="min-w-0 text-[15px] leading-6">
+                                                    <strong className="mr-2 text-[var(--bd-hover)]">{rubric.score}점</strong>{rubric.description}
+                                                </span>
+                                            </label>
+                                        )
                                     })}
                                 </div>
                             </fieldset>
@@ -72,12 +79,11 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                         <label
                             key={questionId}
                             className={cn(
-                                "flex items-start gap-4 p-4 rounded-xl cursor-pointer transition-all duration-200",
-                                "border border-transparent hover:border-border checkbox-wrapper group",
-                                isChecked ? "bg-accent/50" : "hover:bg-muted/50"
+                                "flex min-h-12 scroll-mt-20 items-start gap-3 p-3 sm:p-4 rounded-xl cursor-pointer border",
+                                isChecked ? "bg-[var(--bd-selected)] border-[var(--bd-action)]" : "border-[var(--bd-edge)] hover:bg-[var(--bd-base)]"
                             )}
                         >
-                            <div className="relative flex-shrink-0 mt-1">
+                            <div className="relative flex-shrink-0 mt-0.5">
                                 <input
                                     type="checkbox"
                                     className="peer sr-only"
@@ -87,28 +93,28 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                                 <div
                                     className={cn(
                                         "w-6 h-6 border-2 rounded-md flex items-center justify-center transition-all",
-                                        "shadow-sm group-hover:border-primary/50",
+                                        "peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--bd-action)] peer-focus-visible:ring-offset-2",
                                         isChecked
-                                            ? "bg-primary border-primary"
-                                            : "bg-card border-slate-300"
+                                            ? "bg-[var(--bd-action)] border-[var(--bd-action)]"
+                                            : "bg-white border-[var(--bd-field)]"
                                     )}
                                 >
                                     <Check
                                         className={cn(
-                                            "w-4 h-4 text-primary-foreground transition-opacity",
+                                            "w-4 h-4 text-white",
                                             isChecked ? "opacity-100" : "opacity-0"
                                         )}
                                         strokeWidth={3}
                                     />
                                 </div>
                             </div>
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                                 {question.caption && (
-                                    <p className="text-xs text-primary/70 font-semibold mb-1 tracking-tight">
+                                    <p className="text-sm text-[var(--bd-hover)] font-semibold mb-1">
                                         {question.caption}
                                     </p>
                                 )}
-                                <span className="text-foreground text-sm md:text-base font-medium leading-relaxed group-hover:text-foreground/90 transition">
+                                <span className="text-pretty text-[15px] sm:text-base font-medium leading-relaxed">
                                     {question.content}
                                 </span>
                             </div>
@@ -116,7 +122,7 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                     );
                 })}
             </div>
-        </div>
+        </section>
     );
 };
 

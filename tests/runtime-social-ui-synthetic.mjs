@@ -39,21 +39,37 @@ try{
    return route.continue();
   });
   const page=await context.newPage();await page.goto(`http://127.0.0.1:${port}/login?next=%2Freport%2Fpreview`);
-  for(const name of ['구글','카카오','네이버'])await page.locator('button[aria-pressed]').filter({hasText:name}).waitFor();
+  for(const name of ['Google','카카오','네이버'])await page.locator('button').filter({hasText:name}).waitFor();
   assert.equal(await page.getByText('최근 로그인',{exact:true}).count(),1);
   await page.screenshot({path:path.join(evidence,`login-${width}.png`),fullPage:true});
-  const kakao=page.locator('button[aria-pressed]').filter({hasText:'카카오'});await kakao.focus();await page.keyboard.press('Enter');
-  await page.getByLabel('로그인된 기존 계정에 연결').check();await page.getByLabel('현재 로그인한 계정에 연결합니다.').check();
-  await page.locator('button[aria-pressed]').filter({hasText:'네이버'}).click();await kakao.click();
+  const kakao=page.getByRole('button',{name:/카카오 로그인/});
+  await kakao.focus();await page.keyboard.press('Enter');
+  await page.getByRole('status').filter({hasText:'간편 인증을 시작하지 못했습니다.'}).waitFor();
+  assert.equal(sent.provider,'kakao');assert.equal(sent.intent,'login');assert.equal(sent.linkAccepted,false);
+  await page.getByRole('button',{name:'회원가입',exact:true}).click();
+  await page.getByRole('button',{name:'네이버로 가입'}).click();
+  const signup=page.getByRole('button',{name:'동의하고 가입하기'});
+  assert(await signup.isDisabled());
+  await page.getByLabel('이용약관에 동의합니다.').check();
+  assert(await signup.isDisabled());
+  await page.getByLabel('개인정보 처리에 동의합니다.').check();
+  await signup.click();await page.getByRole('status').waitFor();
+  assert.equal(sent.intent,'signup');assert.equal(sent.termsAccepted&&sent.privacyAccepted,true);
+  await page.getByRole('button',{name:'로그인으로 돌아가기'}).click();
+  await page.getByRole('button',{name:'기존 계정에 연결',exact:true}).click();
+  const choose=page.getByRole('button',{name:'카카오 연결',exact:true});
+  await choose.click();
+  await page.getByLabel('현재 로그인한 계정에 연결합니다.').check();
+  await page.getByRole('button',{name:'네이버 연결'}).click();await choose.click();
   assert.equal(await page.getByLabel('현재 로그인한 계정에 연결합니다.').isChecked(),false);
   await page.getByLabel('현재 로그인한 계정에 연결합니다.').check();
   await page.screenshot({path:path.join(evidence,`link-${width}.png`),fullPage:true});
-  await page.getByRole('button',{name:'카카오 연결',exact:true}).click();await page.getByText('간편 인증을 시작하지 못했습니다.').waitFor();
+  await page.getByRole('button',{name:'동의하고 연결하기',exact:true}).click();await page.getByText('간편 인증을 시작하지 못했습니다.').waitFor();
   assert.equal(sent.provider,'kakao');assert.equal(sent.intent,'link');assert.equal(sent.linkAccepted,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   checks.push({width,providers:3,linkIntent:true});await context.close();
  }
- assert.equal(starts,2);console.log(JSON.stringify({passed:true,checks,evidence,blockedExternalAttempts:outside,blockedHosts:[...outsideHosts]}));
+ assert.equal(starts,6);console.log(JSON.stringify({passed:true,checks,evidence,blockedExternalAttempts:outside,blockedHosts:[...outsideHosts]}));
 }finally{
  await browser?.close();if(child.exitCode===null)await new Promise(resolve=>spawn('C:/Windows/System32/taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).once('exit',resolve));
 }
