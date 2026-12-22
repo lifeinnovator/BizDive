@@ -37,6 +37,7 @@ export default function DiagnosisHistoryList({ records, profileCompany }: Props)
             <Link href={`/report/${encodeURIComponent(record.id)}`} className="min-w-0 flex-1 rounded text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
                 <span className="block font-bold">저장된 진단 결과 보기</span>
                 <span className="mt-1 block text-sm text-slate-600">{record.total_score === null ? '점수 미확인' : `${record.total_score.toFixed(1)}점`} · {record.created_at ? new Date(record.created_at).toLocaleDateString('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }) : '날짜 미확인'}</span>
+                {record.scoreBasis && <span className="mt-1 block text-sm text-slate-600">{record.scoreBasis} · {record.savedGrade}</span>}
                 {(record.company_name || profileCompany) && <span className="mt-1 block break-words text-sm text-slate-500">{record.company_name || profileCompany}</span>}
             </Link>
             <button type="button" disabled={pending !== null} onClick={() => void remove(record.id)} aria-label="진단 이력 삭제" className="min-h-11 rounded px-3 text-sm text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50">{pending === record.id ? '삭제 중' : '삭제'}</button>

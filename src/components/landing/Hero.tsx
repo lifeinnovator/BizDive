@@ -43,28 +43,27 @@ function ReportSample() {
     )
 }
 
-export default function Hero({ member }: { member: boolean }) {
+export default function Hero({ member, ai = false }: { member: boolean; ai?: boolean }) {
     return (
         <section aria-labelledby="service-title" className="border-b border-indigo-100 bg-gradient-to-br from-white via-slate-50 to-indigo-100/80">
             <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[1.2fr_1fr] lg:py-16">
                 <div>
-                    <p className="mb-4 flex items-center gap-3 text-sm font-bold text-indigo-700 sm:text-base">
-                        <span className="h-0.5 w-8 bg-indigo-600" aria-hidden="true" />기업 대표와 예비창업자를 위한
-                    </p>
-                    <h1 id="service-title" className="text-[clamp(2.15rem,10vw,4.6rem)] font-bold leading-[1.17] tracking-[-0.055em] text-slate-950 lg:text-[clamp(3.5rem,5.2vw,4.6rem)]">
-                        AI 경영컨설팅 <span className="block text-indigo-700">&amp; 창업멘토링</span>
+                    <h1 id="service-title" className="text-[min(9.5vw,3.75rem)] font-bold leading-[1.23] tracking-[-0.055em] text-slate-950 lg:text-[min(4.6vw,3.75rem)]">
+                        우리 회사, <span className="block text-indigo-700">지금 무엇부터 할까요?</span>
                     </h1>
-                    <p className="mt-6 max-w-lg text-base leading-relaxed text-slate-700 sm:text-xl sm:leading-relaxed">
-                        첫 고객을 찾는 방법부터 매출이 정체된 이유까지,<br className="hidden sm:block" /> 비즈다이브와 함께 우리 기업에 맞는 해법을 찾으세요.
+                    <p className="mt-6 max-w-[550px] text-base leading-relaxed text-slate-700 sm:text-xl sm:leading-relaxed">
+                        비즈다이브는 기업 대표와 예비창업자를 위한{' '}
+                        <span className="block"><strong className="text-slate-900">AI 경영컨설팅 &amp; 창업멘토링 서비스</strong>입니다.</span>{' '}
+                        <span className="block text-balance">사업의 현황을 진단하고, 무엇부터 실행할지 함께 정합니다.</span>
                     </p>
                     <div className="mt-7 flex flex-col gap-3 min-[440px]:flex-row">
                         <Link href={member ? '/dashboard' : '/onboarding'} prefetch={false} className="inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-indigo-700 px-5 font-bold text-white shadow-md hover:bg-indigo-800">
                             {member ? 'MY BizDive 이어가기' : '무료 기업진단 시작'} <ArrowRight size={18} aria-hidden />
                         </Link>
-                        <a href="#services" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 font-bold text-slate-800 hover:border-indigo-600">컨설팅 알아보기</a>
+                        <a href={ai ? "/ai-mentor" : "#services"} className="inline-flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 font-bold text-slate-800 hover:border-indigo-600">{ai ? "AI 상담 시작하기" : "컨설팅 알아보기"}</a>
                     </div>
                     <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                        AI 상담은 출시 준비 중입니다. 지금은 <Link href="/consultation/apply" prefetch={false} className="font-bold text-indigo-700 underline underline-offset-4">전문가 상담</Link>을 신청할 수 있습니다.
+                        {ai ? "클로즈베타에서 영업과 첫 고객 확보를 상담할 수 있습니다. " : "AI 상담은 출시 준비 중입니다. 지금은 "}<Link href="/consultation/apply" prefetch={false} className="font-bold text-indigo-700 underline underline-offset-4">전문가 상담</Link>을 신청할 수 있습니다.
                     </p>
                     <Link href="/enterprise-diagnosis" prefetch={false} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-700">
                         <ClipboardList size={16} aria-hidden />지원사업 배정 진단 바로가기<ArrowRight size={14} aria-hidden />

@@ -24,12 +24,12 @@ const examples = {
     },
 } as const
 
-export default function FounderExperience() {
+export default function FounderExperience({ ai = false }: { ai?: boolean }) {
     const [selected, setSelected] = useState<keyof typeof examples>('sales')
     const example = examples[selected]
     return <section id="example" className="scroll-mt-20 bg-indigo-50">
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-24">
-            <p className="mb-3 text-sm font-bold text-indigo-700">AI 상담 예시 · 출시 준비 중</p>
+            <p className="mb-3 text-sm font-bold text-indigo-700">{ai ? 'AI 상담 예시 · 클로즈베타' : 'AI 상담 예시 · 출시 준비 중'}</p>
             <div className="grid gap-8 md:grid-cols-2 md:gap-14">
                 <div>
                     <h2 className="text-3xl font-bold leading-snug tracking-tight text-indigo-950 sm:text-4xl">어떻게 상담하나요?</h2>
