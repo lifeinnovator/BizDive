@@ -26,26 +26,24 @@ function ProviderMark({name}:{name:SocialProvider}) {
   </svg>;
 }
 
-export default function SocialProduction({recentLogin=null,onAvailable}:{recentLogin?:LoginMethod|null;onAvailable?:(available:boolean)=>void}={}) {
-  const [providers,setProviders]=useState<SocialProvider[]>([]),[provider,setProvider]=useState<SocialProvider|null>(null);
+export default function SocialProduction({providers,recentLogin,stage}:{
+  providers: SocialProvider[];
+  recentLogin: LoginMethod | null;
+  stage?: string;
+}) {
+  const [provider,setProvider]=useState<SocialProvider|null>(null);
   const [intent,setIntent]=useState<SocialIntent>('login'),[terms,setTerms]=useState(false),[privacy,setPrivacy]=useState(false);
-  const [connect,setConnect]=useState(false),[needLogin,setNeedLogin]=useState(false),[agreed,setAgreed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [connect,setConnect]=useState(stage==='connect'),[needLogin,setNeedLogin]=useState(stage==='connect-needed');
+  const [agreed,setAgreed]=useState(false),[busy,setBusy]=useState(stage==='finish');
+  const [message,setMessage]=useState(stage==='linked'?'기존 계정에서 연결 상태를 확인한 뒤 다시 로그인해 주세요.'
+    :stage==='cancelled'?'간편 인증이 취소되었습니다.'
+    :stage==='failed'?'간편 인증을 완료하지 못했습니다. 기존 로그인 방법을 확인하거나 고객 지원에 문의해 주세요.':'');
   const [linkedReturn,setLinkedReturn]=useState<string | null>(null);
   const [sessionConflict,setSessionConflict]=useState<SocialProvider|null>(null);
   const finishing=useRef(false);
   useEffect(()=>{
-    void (async()=>{try{
-    const response=await fetch('/api/auth/social/providers',{cache:'no-store'});if(!response.ok)return;
-    const data:unknown=await response.json();
-    if(!data||typeof data!=='object'||!('providers' in data)||!Array.isArray(data.providers))return;
-    const enabled=data.providers.filter((value:unknown):value is SocialProvider=>typeof value==='string'&&Object.hasOwn(names,value));
-    if(!enabled.length)return;setProviders(enabled);onAvailable?.(true);
-    const query=new URLSearchParams(window.location.search),stage=query.get('social');
-    if(stage==='connect-needed')setNeedLogin(true);
-    if(stage==='connect')setConnect(true);
-    if(stage==='linked')setMessage('기존 계정에서 연결 상태를 확인한 뒤 다시 로그인해 주세요.');
-    if(stage==='failed'||stage==='cancelled')setMessage(stage==='cancelled'?'간편 인증이 취소되었습니다.':'간편 인증을 완료하지 못했습니다. 기존 로그인 방법을 확인하거나 고객 지원에 문의해 주세요.');
-    if(stage!=='finish'||finishing.current)return;finishing.current=true;setBusy(true);
+    if(stage!=='finish'||finishing.current)return;
+    finishing.current=true;
     void (async()=>{try{
       const response=await fetch('/api/auth/social/finish',{method:'POST',credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error();
       const data:unknown=await response.json();
@@ -59,8 +57,7 @@ export default function SocialProduction({recentLogin=null,onAvailable}:{recentL
       await signOut(auth).catch(()=>{});await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
       setMessage('로그인 상태를 확인하지 못했습니다. 간편 로그인으로 다시 확인해 주세요.');window.history.replaceState(null,'','/login');
     }finally{setBusy(false)}})();
-    }catch{/* Disabled or unavailable: do not process callback parameters. */}})();
-  },[onAvailable]);
+  },[stage]);
 
   function choose(next:SocialIntent, selected:SocialProvider|null=null) {
     setSessionConflict(null);
