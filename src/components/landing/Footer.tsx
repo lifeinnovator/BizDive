@@ -16,11 +16,12 @@ const Footer = () => {
                         />
                     </Link>
                     <p className="text-[14px] text-slate-500 font-medium leading-relaxed break-keep">
-                        비즈다이브는 기업의 현재 상태를 진단하고 전문가 지원과 다음 성장 행동을 연결합니다. 기관에는 신청부터 성과보고까지 이어지는 사업 운영 환경을 제공합니다.
+                        <strong className="mb-1 block font-bold text-indigo-950">AI 경영컨설팅 &amp; 창업멘토링</strong>
+                        비즈니스의 고민을 깊이 들여다보고, 성장의 해답을 찾습니다.
                     </p>
                     <div className="flex flex-col gap-1 mt-2">
                         <p className="text-[13px] text-slate-400">
-                             문의: <a href="mailto:admin@bizdive.kr" className="text-indigo-600 hover:underline">admin@bizdive.kr</a>
+                             문의 <a href="mailto:admin@bizdive.kr" className="text-indigo-600 hover:underline">admin@bizdive.kr</a>
                         </p>
                         <p className="text-[12px] text-slate-400 mt-2 font-medium tracking-wide">
                             © 2026 Cube Inspiration Group., Co., Ltd. All rights reserved.
@@ -28,12 +29,12 @@ const Footer = () => {
                     </div>
                 </div>
                 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-10 sm:gap-16">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 xl:gap-16">
                     <div className="flex flex-col gap-4">
                         <h4 className="text-slate-900 font-bold text-sm">서비스</h4>
                         <div className="flex flex-col gap-3 text-[13px] text-slate-500 font-medium">
                             <Link href="/#services" prefetch={false} className="hover:text-indigo-600 transition-colors">서비스 안내</Link>
-                            <Link href="/about" className="hover:text-indigo-600 transition-colors">서비스 소개</Link>
+                            <Link href="/about" className="hover:text-indigo-600 transition-colors">BizDive 소개</Link>
                             <Link href="/consultation/apply" prefetch={false} className="hover:text-indigo-600 transition-colors">전문가 상담</Link>
                         </div>
                     </div>
@@ -48,7 +49,7 @@ const Footer = () => {
                     <div className="flex flex-col gap-4">
                         <h4 className="text-slate-900 font-bold text-sm">기관·사업 운영</h4>
                         <div className="flex flex-col gap-3 text-[13px] text-slate-500 font-medium">
-                            <a href="https://admin.bizdive.kr" className="hover:text-indigo-600 transition-colors">운영 솔루션 소개</a>
+                            <a href="https://admin.bizdive.kr" className="hover:text-indigo-600 transition-colors">기관 담당자 로그인</a>
                             <a href="https://admin.bizdive.kr/institution-inquiry" className="hover:text-indigo-600 transition-colors">기관 도입 문의</a>
                         </div>
                     </div>

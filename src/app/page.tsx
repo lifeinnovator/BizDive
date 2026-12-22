@@ -12,6 +12,8 @@ import BannerSection from '@/components/landing/BannerSection';
 import FAQSection from '@/components/landing/FAQSection';
 import Footer from '@/components/landing/Footer';
 
+export const metadata = { alternates: { canonical: 'https://www.bizdive.kr/' } }
+
 export default async function Home() {
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
