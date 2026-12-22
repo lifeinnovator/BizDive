@@ -12,8 +12,8 @@ test('existing Google reauthentication uses the current UID and confirms the ser
     const jsx=(type,props)=>({type,props:props??{}});
     const user={uid:'synthetic-owner',providerData:[{providerId:'google.com'}],getIdToken:async()=> 'synthetic-token'};
     const auth={authStateReady:async()=>{},currentUser:scenario==='missing'?null:user};
-    const module={exports:{}};
-    const sandbox={module,exports:module.exports,URL,URLSearchParams,localStorage:{},window:{location:{search:'?social=connect-needed'},history:{replaceState(){}}},fetch:async url=>url==='/api/auth/social/providers'?({ok:true,json:async()=>({providers:['google']})}):({ok:false}),require(name){
+    const component={exports:{}};
+    const sandbox={module:component,exports:component.exports,URL,URLSearchParams,localStorage:{},window:{location:{search:'?social=connect-needed'},history:{replaceState(){}}},fetch:async()=>({ok:false}),require(name){
       if(name==='react')return react;
       if(name==='react/jsx-runtime')return {jsx,jsxs:jsx,Fragment:'fragment'};
       if(name==='next/link')return {default:'a'};
@@ -25,7 +25,7 @@ test('existing Google reauthentication uses the current UID and confirms the ser
       throw Error('unexpected dependency');
     }};
     vm.runInNewContext(code,sandbox);
-    const render=()=>{index=0;return module.exports.default()};
+    const render=()=>{index=0;return component.exports.default({providers:['google'],recentLogin:null,stage:'connect-needed'})};
     const nodes=node=>node&&typeof node==='object'?[node,...Object.values(node.props??{}).flatMap(value=>Array.isArray(value)?value.flatMap(nodes):nodes(value))]:[];
     render();effect();await new Promise(resolve=>setImmediate(resolve));
     let tree=render(),button=nodes(tree).find(node=>node.type==='button'&&node.props.children==='기존 구글 계정으로 본인 확인');
