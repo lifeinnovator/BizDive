@@ -124,3 +124,21 @@ test('unselected service still rejects unrelated topics and rewritten mixed-busi
  const choice={storageAccepted:true,includedSequence:null,transferAccepted:true,recipient:'OpenAI',purpose:'consultation',notice:'bd-account-consultation-transfer-v1'};
  assert.throws(()=>account.productionConsultationBinding(current,undefined,choice),error=>error.code==='INPUT_NOT_READY');
 });
+
+test('interview sample is allowed only as an explicit outreach proposal, not a reported fact',async()=>{
+ const profile=load('src/lib/ai-mentor/consultation-profile.ts');
+ const advice=load('src/lib/ai-mentor/consultation-advice.ts',{'./consultation-profile':profile});
+ const {reviewProposal}=load('src/lib/ai-mentor/server-consultation-advice.ts',{'server-only':{},'zod':await import('zod'),'./consultation-advice':advice});
+ const request='첫 고객을 찾고 있습니다.';
+ const check=(action,reason='수요는 아직 검증되지 않았습니다.')=>reviewProposal(request,undefined,null,'consult',async()=>{
+  const text=JSON.stringify({findings:[{field:'topic',value:'첫 고객',evidence:request}],ask:'none',action,reason,question:'',questionReason:''});
+  return Response.json({status:'completed',error:null,incomplete_details:null,output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text}]}]});
+ });
+ const example='이번 주에 카페 운영자 5명과 15분씩 이야기해 보세요.';
+ assert.equal((await check(example))?.proposal.action,example);
+ for(const invalid of ['카페 운영자 5명이 구매했습니다.','이미 확보한 카페 운영자 5명과 15분씩 이야기해 보세요.',example+' 유료 고객이 5명입니다.',example.replace('5명','25명'),example.replace('5명','5곳')]){
+  assert.equal(await check(invalid),null);
+ }
+ assert.equal(await check('먼저 운영자를 만나세요.',example),null);
+ assert.equal(await check(example,example),null);
+});

@@ -160,11 +160,16 @@ export async function reviewProposal(
     if (/https?:|[<>]|첨부해|제출해|업로드|보장합니다|확정됐|입증됐|확보했습니다|이미.{0,16}(?:구매|결제|계약|예약)했/.test(text)) return null;
     if (/(?:계약서|명단|명부|원본|고객\s*정보|연락처|개인정보|기밀|증빙|자료|파일).{0,60}(?:보내|전송|제공|공유|첨부|제출|올려|입력)/.test(text)) return null;
     // A small outreach sample is an instruction, not a claim about the size of a customer base.
-    for (const part of [action,reason,question,questionReason]) {
+    for (const [index,part] of [action,reason,question,questionReason].entries()) {
       for (const hit of part.matchAll(/(\d[\d,.]*)\s*(명|곳|개사|건|만원|원|%)/g)) {
-        const sample = part===action && hit[2]==='명' && /^[1-3]$/.test(hit[1])
+        const sample = index===0 && hit[2]==='명' && /^[1-3]$/.test(hit[1])
           && /^에게[^.!?]{0,32}(연락|전화|제안)/.test(part.slice(hit.index!+hit[0].length));
-        if (!sample && !input.request.includes(hit[0])) return null;
+        // An explicit, time-boxed interview suggestion is not a reported customer count.
+        const interview = index === 0 && hit[2] === '명' && /^[1-5]$/.test(hit[1])
+          && /(?:운영자|담당자|점주|대표|예비 고객|잠재 고객)\s*$/.test(part.slice(0,hit.index))
+          && !/(?:이미|확보한|계약한|구매한|결제한|기존|보유한)/.test(part.slice(0,hit.index).split(/[.!?\n]/).pop() ?? '')
+          && /^과\s+(?:[1-9]|[1-5]\d|60)분씩\s+(?:이야기|대화|인터뷰)해\s*보세요(?:[.!]|$)/.test(part.slice(hit.index!+hit[0].length));
+        if (!sample && !interview && !input.request.includes(hit[0])) return null;
       }
     }
     return {raw, proposal:{action,reason,question,questionReason}, facts:advice.facts};
