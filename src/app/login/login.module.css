@@ -1,32 +1,103 @@
 @font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-regular.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-bold.woff2') format('woff2');font-weight:700;font-display:swap}
-.page{font-family:'Pretendard Local',Pretendard,system-ui,sans-serif;background:#f5f6f7;color:#24272b}
-.card{background:#fff;border:1px solid #e4e7ea;box-shadow:0 8px 28px rgba(36,39,43,.05)}
-.page .label{display:block;font-size:14px;font-weight:700;color:#24272b}
-.page .label+div{margin-top:8px}
-.page .primary{background:#292e34;color:#fff;box-shadow:none}
-.page .primary:hover{background:#414750}
-.page :is(button,input,a):focus-visible{outline:2px solid #315fc2;outline-offset:3px}
-.page p,.page [role=alert]{word-break:keep-all;overflow-wrap:anywhere}
-.page [role=alert]{color:#982b25}
-.page .errorHint{margin-top:8px;line-height:1.6;color:#343e4a}
-.page .resetLink{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-weight:700;color:#315fc2}
-.page .rememberRow{flex-wrap:wrap;column-gap:8px}
-.page .recent{margin-left:6px;font-size:12px;font-weight:700}
-.page .previewChoices button{min-height:44px;padding:0 10px}
-.previewChoices{display:flex;flex-direction:column;gap:10px}
-.previewChoices h2,.emailHeading h2{font-size:15px;font-weight:700}
-.providerList{display:grid;gap:8px}
-.page .previewChoices .providerButton{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:8px;font-size:14px;font-weight:700;text-align:left}
-.page .previewChoices .google{background:#fff;border-color:#d6dce1;color:#24272b}
-.page .previewChoices .kakao{background:#fee500;color:#24272b}
-.page .previewChoices .naver{background:#087b39;color:#fff}
-.page .previewChoices .providerButton[aria-pressed=true]{outline:2px solid #315fc2;outline-offset:2px}
-.socialRecent{border-radius:999px;background:rgba(255,255,255,.85);color:#343e4a;padding:3px 8px;font-size:11px;white-space:nowrap}
-.previewChoices fieldset{display:grid;gap:8px}
-.previewChoices fieldset label,.previewChoices>label{display:flex;align-items:flex-start;gap:8px}
-.previewChoices input{margin-top:3px;flex:none}
-.page .previewChoices .socialSubmit{width:100%;border-radius:8px;background:#292e34;color:#fff;font-weight:700}
-.page .previewChoices .socialSubmit:disabled{opacity:.5}
-.emailHeading{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e4e7ea;padding-top:18px}
-@media(max-width:480px){.page{padding:16px}.page .card{max-width:100%}}
+.page {
+  font-family:'Pretendard Local',Pretendard,system-ui,sans-serif;
+  background:var(--bd-base);
+  color:var(--bd-ink);
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+.page .card {
+  min-width:0;
+  border:1px solid var(--bd-edge);
+  border-radius:18px;
+  background:var(--bd-paper);
+  color:inherit;
+  box-shadow:var(--bd-shadow);
+}
+.page .label { display:block; font-size:14px; font-weight:700 }
+.page .label + div { margin-top:6px }
+.page input:is([type=email],[type=password],[type=text]) {
+  min-height:46px;
+  font-size:16px;
+  border:1px solid var(--bd-field);
+  border-radius:12px;
+  background:var(--bd-paper);
+  color:var(--bd-ink);
+  box-shadow:none;
+}
+.page input::placeholder { color:var(--bd-text); opacity:1 }
+.page :is(button,input,a):focus-visible {
+  outline:3px solid var(--bd-action);
+  outline-offset:3px;
+  box-shadow:0 0 0 3px var(--bd-paper);
+}
+.page input:is([type=checkbox],[type=radio]) { accent-color:var(--bd-action); width:18px; height:18px }
+.page [role=alert] { line-height:1.6; color:#982b25; background:#fff2f0; border:1px solid #f6c9c4 }
+.page .errorHint { margin-top:8px; color:var(--bd-ink) }
+.page .resetLink,.previewChoices a { text-decoration:underline; text-underline-offset:3px; font-weight:700; color:var(--bd-hover) }
+.page .resetLink,.page .rememberRow label,.previewChoices > a { display:inline-flex; align-items:center; min-height:44px }
+.page .rememberRow { flex-wrap:wrap; column-gap:6px; padding:0; margin-top:6px }
+.page .rememberRow button { padding:0; color:var(--bd-hover) }
+.previewChoices { display:grid; gap:12px; font-size:14px; line-height:1.55 }
+.previewChoices h2,.emailHeading h2 { font-size:17px; font-weight:700 }
+.providerList { display:grid; gap:10px }
+.providerButton,.emailHeading button {
+  display:flex; position:relative; align-items:center; justify-content:center;
+  width:100%; min-height:52px; padding:10px 38px;
+  border:1px solid transparent; border-radius:12px;
+  font-size:16px; font-weight:700; cursor:pointer;
+}
+.providerButton svg,.emailHeading svg { position:absolute; left:18px }
+.google,.emailHeading button { background:var(--bd-paper); border-color:#c8d5e6; color:var(--bd-ink) }
+.google { color:#1f1f1f }
+.kakao { background:#fee500; color:#191919 }
+.naver { background:#03a94d; color:#fff }
+.providerButton:hover:not(:disabled),.emailHeading button:hover { box-shadow:0 3px 10px #16345f17; filter:brightness(.98) }
+.providerButton[aria-pressed=true] { outline:2px solid var(--bd-action); outline-offset:2px }
+.page .providerButton[aria-pressed=true]:focus-visible { outline-offset:5px }
+.socialRecent {
+  position:absolute; right:12px; top:50%; transform:translateY(-50%);
+  border-radius:20px; background:#fff; color:var(--bd-ink);
+  padding:3px 8px; font-size:11px; font-weight:700; white-space:nowrap; pointer-events:none
+}
+.emailHeading .socialRecent,.google .socialRecent { background:var(--bd-selected); color:var(--bd-hover) }
+.previewChoices label { display:flex; align-items:center; min-height:44px; padding:8px; border-radius:8px; cursor:pointer }
+.previewChoices label:has(input:checked) { background:var(--bd-selected); color:var(--bd-hover) }
+.previewChoices input { flex:none; margin-right:8px }
+.previewChoices p { color:var(--bd-text) }
+.previewChoices [role=status] { padding:12px; border-left:3px solid var(--bd-action); background:var(--bd-base); color:var(--bd-ink) }
+.page .primary,.page .previewChoices > button,.socialSubmit {
+  min-height:46px; padding:10px 12px; border-radius:12px;
+  background:var(--bd-action); color:var(--bd-paper);
+  font-size:15px; font-weight:700; white-space:normal;
+}
+.page .primary:hover:not(:disabled),.previewChoices > button:hover:not(:disabled),.socialSubmit:hover:not(:disabled) { background:var(--bd-hover) }
+.previewChoices button:disabled { opacity:.55; cursor:not-allowed }
+.socialSubmit { width:100%; margin-top:10px }
+.alternatives,.intentHeading { display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap }
+.intentHeading { justify-content:space-between; gap:4px }
+.alternatives button,.intentHeading button { min-height:44px; color:var(--bd-hover); font-weight:700 }
+.alternatives button + button::before { content:""; display:inline-block; height:12px; border-left:1px solid var(--bd-edge); margin:0 12px 0 0; vertical-align:middle }
+.emailHeading { position:relative }
+.emailArea .emailFields:not([hidden]) { display:flex; flex-direction:column; margin-top:16px }
+.emailArea .label:not(:first-child),.emailArea .primary { margin-top:14px }
+.emailArea [role=alert] { margin-top:8px }
+.emailHeading button[aria-expanded=true] { background:var(--bd-base); border-color:var(--bd-action) }
+.divider { display:flex; gap:12px; align-items:center; margin-bottom:16px; font-size:13px; color:var(--bd-text) }
+.divider::before,.divider::after { content:""; height:1px; flex:1; background:var(--bd-edge) }
+.page .previewChoices + .emailArea { margin-top:4px }
+.previewChoices:not([data-flow=login]) + .emailArea,
+.card:has(.previewChoices:not([data-flow=login])) .loginIntro { display:none }
+@media(max-width:440px) {
+  .socialRecent { right:8px; padding:3px 6px }
+  .providerButton svg,.emailHeading svg { left:14px }
+}
+@media(max-width:335px) {
+  .socialRecent { font-size:10px; padding:3px 5px; right:6px }
+}
+@media(max-width:380px) {
+  .page { padding:12px }
+  .providerButton,.emailHeading button { font-size:14px }
+  .page .rememberRow :is(button,label),.intentHeading button { font-size:13px }
+}

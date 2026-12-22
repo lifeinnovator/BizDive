@@ -1,78 +1,29 @@
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Rocket, Building2 } from 'lucide-react';
+import Link from 'next/link'
+import { ArrowUpRight, ChartNoAxesCombined, FileText, Sprout, MessageSquare } from 'lucide-react'
 
-const UserPathSelection = () => {
+export default function UserPathSelection({ member }: { member: boolean }) {
+    const paths = [
+        { icon: ChartNoAxesCombined, title: '우리 기업을 점검하고 싶어요', description: '업력과 업종에 맞춰 진단하고, 결과를 MY BizDive에 저장해 다시 확인하세요.', href: member ? '/diagnosis' : '/onboarding', action: '7D 기업진단 시작' },
+        { icon: MessageSquare, title: '영업과 고객 확보가 고민이에요', description: '고객을 찾는 단계부터 견적을 보낸 뒤까지, 영업 과정에서 막히는 지점을 함께 살펴봅니다.', href: '/consultation/apply?purpose=sales', action: '영업 상담 문의' },
+        { icon: FileText, title: '사업계획서·IR 검토가 필요해요', description: '투자 유치나 지원사업 신청 등 검토 목적을 알려주세요. 신청할 때 자료를 첨부할 필요는 없습니다.', href: '/consultation/apply?purpose=document', action: '자료 검토 상담 신청' },
+        { icon: Sprout, title: '창업 아이디어를 검증하고 싶어요', description: '예상 고객과 해결하려는 문제를 중심으로 창업 준비 과정에서 막히는 부분을 상담하세요.', href: '/consultation/apply?purpose=startup', action: '창업 멘토링 문의' },
+    ]
     return (
-        <section className="py-16 sm:py-24 px-6 md:px-12 bg-slate-50/50 flex flex-col items-center border-b border-indigo-50">
-            <div className="max-w-7xl mx-auto">
-                <div className="text-center mb-10 sm:mb-16">
-                    <h2 className="text-3xl md:text-4xl font-extrabold tracking-tighter text-indigo-950 mb-4 break-keep">
-                        역할에 맞는 맞춤 솔루션을 <br className="sm:hidden" /> 확인하세요.
-                    </h2>
-                    <p className="text-slate-500 font-medium text-lg break-keep">
-                        BizDive는 창업가와 지원기관 모두에게 <br className="sm:hidden" />
-                        당면한 문제를 해결할 최적의 도구를 제공합니다.
-                    </p>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-                    {/* Founder Path */}
-                    <div
-                        className="bg-white border border-slate-200 p-10 sm:p-14 shadow-sm hover:shadow-xl hover:border-indigo-200 transition-all group relative overflow-hidden flex flex-col justify-between"
-                    >
-                        <div className="absolute top-0 left-0 w-full h-1 bg-indigo-600 transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500 ease-out"></div>
-                        <div>
-                            <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center mb-8 border border-indigo-100 shadow-sm">
-                                <Rocket className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-2xl font-bold text-indigo-950 mb-4 tracking-tight">창업가 / 예비 창업자</h3>
-                            <p className="text-slate-500 mb-8 font-medium leading-relaxed text-[15px] sm:text-base break-keep">
-                                “성장의 흔적, 데이터로 관리하세요.”<br />
-                                일회성 진단에 그치지 않고, 누적된 데이터를 통해 <br className="sm:hidden" />
-                                기업의 성장 단계별 궤적과 핵심 경쟁력을 <br className="sm:hidden" />
-                                지속적으로 관리하고 향상시키세요.
-                            </p>
-                        </div>
-                        <Link href="/onboarding" prefetch={false} className="w-full">
-                            <Button className="w-full mt-6 bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 rounded-none transition-colors border border-indigo-900 group-hover:border-indigo-800">
-                                7D 기업경영 심층자가진단 시작
-                            </Button>
+        <section id="services" className="scroll-mt-20 bg-white">
+            <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
+                <h2 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">어떤 고민이 있으신가요?</h2>
+                <p className="mt-4 leading-relaxed text-slate-600">어디부터 점검할지 막막하면 7D 기업진단을 시작하세요. 고민이 분명하면 진단 없이도 전문가 상담을 신청할 수 있습니다.</p>
+                <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {paths.map(({ icon: Icon, href, title, description, action }) => (
+                        <Link key={href} href={href} prefetch={false} className="group flex flex-col rounded-2xl border border-slate-200 p-6 transition hover:border-indigo-400 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-700">
+                            <Icon className="mb-6 text-indigo-700" size={28} aria-hidden />
+                            <h3 className="text-xl font-bold leading-snug sm:min-h-[2.75em] tracking-tight text-slate-900">{title}</h3>
+                            <p className="mb-7 mt-3 leading-relaxed text-slate-600">{description}</p>
+                            <span className="mt-auto flex items-center gap-2 font-bold text-indigo-700">{action}<ArrowUpRight size={18} aria-hidden /></span>
                         </Link>
-                        <p className="text-[12px] text-slate-400 mt-4 font-medium text-left leading-relaxed break-keep">
-                            * 잠시의 집중과 진솔한 답변으로 기업의 현재를 정확하게 진단해 보세요.
-                        </p>
-                    </div>
-
-                    {/* Institution Path */}
-                    <div
-                        className="bg-white border border-slate-200 p-10 sm:p-14 shadow-sm hover:shadow-xl hover:border-emerald-200 transition-all group relative overflow-hidden flex flex-col justify-between"
-                    >
-                        <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500 transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500 ease-out"></div>
-                        <div>
-                            <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center mb-8 border border-emerald-100 shadow-sm">
-                                <Building2 className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-2xl font-bold text-slate-900 mb-4 tracking-tight">지원기관 / 지원사업 담당자</h3>
-                            <p className="text-slate-500 mb-8 font-medium leading-relaxed text-[15px] sm:text-base break-keep">
-                                “지원사업 성과관리의 새로운 표준.”<br />
-                                지원사업 과제별 맞춤형 정량 지표 산출부터 <br className="sm:hidden" />
-                                참여 기업의 성장 데이터 추적까지 통합 관리하세요. <br className="sm:hidden" />
-                                <span className="text-indigo-600 font-bold">(※ 지원사업/과제당 과금 모델로 운영)</span>
-                            </p>
-                        </div>
-                        <Link href="https://bizdive.kr/admin/demo" className="mt-auto">
-                            <Button variant="outline" className="font-bold border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-900 h-12 px-6 w-full sm:w-auto mt-4 rounded-none">
-                                관리자 데모 체험하기 (PC전용)
-                            </Button>
-                        </Link>
-                        <p className="text-[12px] text-slate-400 mt-3 font-medium">
-                            * PC 환경에서의 작업에 최적화되어 있습니다.
-                        </p>
-                    </div>
+                    ))}
                 </div>
             </div>
         </section>
-    );
-};
-
-export default UserPathSelection;
+    )
+}

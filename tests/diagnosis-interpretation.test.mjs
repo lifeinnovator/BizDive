@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import ts from 'typescript';
+
+const cache = new Map();
+function load(file) {
+  const resolved = path.resolve(file);
+  if (cache.has(resolved)) return cache.get(resolved);
+  const exports = {}; cache.set(resolved, exports);
+  const source = readFileSync(resolved, 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('exports', 'require', js)(exports, specifier => {
+    if (!specifier.startsWith('.')) throw Error(`Unexpected import: ${specifier}`);
+    return load(path.resolve(path.dirname(resolved), `${specifier}.ts`));
+  });
+  return exports;
+}
+const feedback = load('src/data/feedback.ts');
+const data = load('src/data/roadmapData.ts');
+const engine = load('src/utils/roadmapEngine.ts');
+const core = load('src/utils/diagnosisInterpretation.ts');
+const scores = (...values) => Object.fromEntries(values.map((value, index) => [`D${index + 1}`, value]));
+
+test('16 classification combinations use the selected industry and stage without exposed code fallbacks', () => {
+  const selected = new Set();
+  for (const stage of ['P', 'E', 'V', 'M']) for (const industry of ['I', 'H', 'L', 'CT']) {
+    const c = core.interpretationContext(industry, stage);
+    assert.notEqual(c.industry, '산업 미확인'); assert.notEqual(c.stage, '단계 미확인');
+    selected.add(c.action);
+    const roadmap = engine.generateGrowthRoadmap(scores(50,60,70,80,90,95,100), 75, industry, stage);
+    assert.equal(roadmap.persona.industry, c.industry); assert.equal(roadmap.persona.stage, c.stage);
+    assert.ok(feedback.getGradeInfo(75, scores(50,60,70,80,90,95,100), stage, industry).suggestion.includes(c.action));
+  }
+  assert.equal(selected.size, 16);
+});
+test('unknown and empty classification never become IT or pre-startup', () => {
+  for (const value of ['', '미정', 'unknown']) {
+    const c = core.interpretationContext(value, value);
+    assert.equal(c.industry, '산업 미확인'); assert.equal(c.stage, '단계 미확인');
+    assert.doesNotMatch(c.action, /소프트웨어|예비창업|초기 고객/);
+  }
+});
+test('equal scores and all zeros are not arbitrarily labelled weaknesses or strengths', () => {
+  for (const value of [0, 50, 100]) {
+    const input = scores(...Array(7).fill(value)), grade = feedback.getGradeInfo(value, input), roadmap = engine.generateGrowthRoadmap(input, value, '', '');
+    assert.match(grade.diagnosis, /점수가 .*점으로 같아/); assert.match(roadmap.actions[0].description, /점수가 같아/);
+    assert.ok(roadmap.actions.every(action => !action.dimension));
+  }
+});
+test('partial ties have identical lowest and highest sets in summary and roadmap', () => {
+  const input = scores(10,10,60,60,80,90,90), grade = feedback.getGradeInfo(70, input), roadmap = engine.generateGrowthRoadmap(input,70,'H','M');
+  for (const name of ['시장 기회','문제 정의']) { assert.ok(grade.diagnosis.includes(name)); assert.ok(roadmap.actions[0].title.includes(name)); }
+  for (const name of ['비즈니스 모델','성장 전략']) { assert.ok(grade.diagnosis.includes(name)); assert.ok(roadmap.actions[2].title.includes(name)); }
+  assert.match(grade.diagnosis, /10점/); assert.match(grade.diagnosis, /90점/); assert.match(grade.diagnosis, /동점 영역/);
+  assert.equal(roadmap.actions[0].dimension, undefined); assert.equal(roadmap.actions[2].dimension, undefined);
+});
+test('distinct low and high scores do not claim a tie and include their score', () => {
+  const input = scores(10,20,30,40,50,60,70);
+  const grade = feedback.getGradeInfo(40,input,'M','H'), roadmap = engine.generateGrowthRoadmap(input,40,'H','M');
+  assert.doesNotMatch(grade.diagnosis,/동점 영역/); assert.match(grade.diagnosis,/10점/); assert.match(grade.diagnosis,/70점/);
+  assert.match(roadmap.actions[0].title,/10점/); assert.match(roadmap.actions[2].title,/70점/);
+});
+test('manufacturing advice accounts for the stage without assuming an existing order', () => {
+  const pre = core.interpretationContext('H','P').action, established = core.interpretationContext('H','M').action;
+  assert.match(pre,/시제품.*예상 제작 기간/); assert.doesNotMatch(pre,/최근 주문/);
+  assert.match(established,/최근 주문이 있다면/); assert.match(established,/약속한 납기와 실제 납기/);
+});
+test('incomplete, invalid and unknown fields do not create rankings or substitute zero', () => {
+  for (const input of [{}, { D1: 0 }, scores(0,10,20,30,40,50,NaN), { ...scores(0,10,20,30,40,50,60), D7:101 }]) {
+    const grade = feedback.getGradeInfo(50,input), roadmap = engine.generateGrowthRoadmap(input,50,'','');
+    assert.match(grade.diagnosis, /비교를 보류/); assert.match(roadmap.actions[0].description, /비교를 보류/);
+    assert.ok(roadmap.actions.every(action => !action.dimension));
+  }
+  assert.equal(core.assessDimensions({D1:0}).entries[0].score,0);
+});
+test('grade thresholds handle fractional edges without changing the grade scale', () => {
+  for (const [value, letter] of [[0,'D'],[59.9,'D'],[59.99,'D'],[60,'C'],[69.99,'C'],[70,'B'],[79.99,'B'],[80,'A'],[89.99,'A'],[90,'S'],[100,'S']]) {
+    assert.ok(feedback.getGradeInfo(value).stageName.startsWith(letter));
+    assert.equal(engine.generateGrowthRoadmap(scores(1,2,3,4,5,6,7),value,'','').strategyLevel.level,letter);
+  }
+  for (const value of [NaN, -1, Infinity]) assert.equal(feedback.getGradeInfo(value).stageName,'등급 확인 불가');
+});
+test('all prescriptions cover finite decimal scores and do not assert unverified performance', () => {
+  for (const key of core.DIMENSIONS) for (const value of [0, 33, 40, 40.1, 60, 60.1, 75, 75.1, 90, 90.1, 100]) {
+    const card = data.ROADMAP_PRESCRIPTIONS[key].find(item => value >= item.min && value <= item.max);
+    assert.ok(card, `${key}: ${value}`); assert.equal(engine.getPrescription(key,value),card.advice);
+    assert.doesNotMatch(card.advice,/확보했습니다|입증되었습니다|고성과 조직|팬덤을/);
+  }
+  assert.match(engine.getPrescription('D1',NaN),/보류/);
+});
+test('high scores, tied values and missing scores do not assert business outcomes', () => {
+  for (const values of [[91,92,93,94,95,96,97],[80,80,80,80,80,80,80],[1,2,3,4,5,6,undefined]]) {
+    const input = scores(...values), grade = feedback.getGradeInfo(92,input,'P','I'), roadmap = engine.generateGrowthRoadmap(input,92,'I','P');
+    const text = JSON.stringify([grade,roadmap]);
+    assert.doesNotMatch(text,/성공했습니다|확보했습니다|입증되었습니다|시장 지배|성장 궤도/);
+    assert.match(text,/확정/);
+  }
+});

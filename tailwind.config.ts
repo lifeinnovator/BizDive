@@ -1,5 +1,20 @@
 
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+
+const serviceNeutrals = {
+  '50': 'hsl(var(--slate-50))',
+  '100': 'hsl(var(--slate-100))',
+  '200': 'hsl(var(--slate-200))',
+  '300': 'hsl(var(--slate-300))',
+  '400': 'hsl(var(--slate-400))',
+  '500': 'hsl(var(--slate-500))',
+  '600': 'hsl(var(--slate-600))',
+  '700': 'hsl(var(--slate-700))',
+  '800': 'hsl(var(--slate-800))',
+  '900': 'hsl(var(--slate-900))',
+  '950': 'hsl(var(--slate-950))'
+};
 
 const config: Config = {
     darkMode: ["class"],
@@ -20,6 +35,7 @@ const config: Config = {
     	extend: {
     		fontFamily: {
     			sans: [
+                    'Pretendard Local',
     				'Pretendard',
     				'-apple-system',
     				'BlinkMacSystemFont',
@@ -74,9 +90,15 @@ const config: Config = {
     			indigo: {
     				'50': 'hsl(var(--indigo-50))',
     				'100': 'hsl(var(--indigo-100))',
+                    '200': 'hsl(var(--indigo-200))',
+                    '300': 'hsl(var(--indigo-300))',
+                    '400': 'hsl(var(--indigo-400))',
     				'500': 'hsl(var(--indigo-500))',
     				'600': 'hsl(var(--indigo-600))',
-    				'700': 'hsl(var(--indigo-700))'
+                    '700': 'hsl(var(--indigo-700))',
+                    '800': 'hsl(var(--indigo-800))',
+                    '900': 'hsl(var(--indigo-900))',
+                    '950': 'hsl(var(--indigo-950))'
     			},
     			emerald: {
     				'50': 'hsl(var(--emerald-50))',
@@ -92,18 +114,8 @@ const config: Config = {
     				'500': 'hsl(var(--rose-500))',
     				'600': 'hsl(var(--rose-600))'
     			},
-    			slate: {
-    				'50': 'hsl(var(--slate-50))',
-    				'100': 'hsl(var(--slate-100))',
-    				'200': 'hsl(var(--slate-200))',
-    				'300': 'hsl(var(--slate-300))',
-    				'400': 'hsl(var(--slate-400))',
-    				'500': 'hsl(var(--slate-500))',
-    				'600': 'hsl(var(--slate-600))',
-    				'700': 'hsl(var(--slate-700))',
-    				'800': 'hsl(var(--slate-800))',
-    				'900': 'hsl(var(--slate-900))'
-    			},
+                slate: serviceNeutrals,
+                gray: serviceNeutrals,
     			chart: {
     				'1': 'hsl(var(--chart-1))',
     				'2': 'hsl(var(--chart-2))',
@@ -116,7 +128,7 @@ const config: Config = {
     			lg: 'var(--radius)',
     			md: 'calc(var(--radius) - 2px)',
     			sm: 'calc(var(--radius) - 4px)',
-    			'2xl': '1rem',
+                '2xl': 'var(--bd-card-radius)',
     			'3xl': '1.5rem'
     		},
     		boxShadow: {
@@ -148,6 +160,6 @@ const config: Config = {
     		}
     	}
     },
-    plugins: [require("tailwindcss-animate")],
+    plugins: [animate],
 };
 export default config;
