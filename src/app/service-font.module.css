@@ -1,0 +1,3 @@
+@font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Pretendard Local';src:url('/fonts/mentor-pretendard-bold.woff2') format('woff2');font-weight:700;font-display:swap}
+.service{font-family:'Pretendard Local',Pretendard,system-ui,sans-serif}

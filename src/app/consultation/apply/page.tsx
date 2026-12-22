@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -42,7 +42,19 @@ const TOPICS = [
 ]
 
 export default function ConsultationApplyPage() {
-    const router = useRouter()
+    return <React.Suspense fallback={<p role="status">상담 신청서를 준비하고 있습니다.</p>}><Application /></React.Suspense>
+}
+
+function Application() {
+    const params = useSearchParams()
+    const from = params.get('from')
+    const back = from === 'report' ? '/dashboard#history' : from === 'dashboard' ? '/dashboard' : '/'
+    const backText = from === 'report' ? '내 진단 이력으로 돌아가기' : from === 'dashboard' ? 'MY BizDive로 돌아가기' : '서비스 소개로 돌아가기'
+    const purpose = params.get('purpose')
+    const preset = purpose === 'document' ? { topic: 'other', message: '사업계획서 또는 IR 자료 검토를 상담하고 싶습니다.' }
+        : purpose === 'startup' ? { topic: 'business_strategy', message: '창업 아이디어를 구체화하는 멘토링을 받고 싶습니다.' }
+        : purpose === 'sales' ? { topic: 'marketing', message: '영업 과정에서 구매 결정으로 이어지지 않는 이유를 상담하고 싶습니다.' }
+        : null
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSuccess, setIsSuccess] = useState(false)
 
@@ -53,8 +65,8 @@ export default function ConsultationApplyPage() {
             contactName: '',
             contactPhone: '',
             contactEmail: '',
-            topics: [],
-            message: '',
+            topics: preset ? [preset.topic] : [],
+            message: preset?.message ?? '',
         },
     })
 
@@ -120,10 +132,7 @@ export default function ConsultationApplyPage() {
                         전문가 매칭 신청이 성공적으로 접수되었습니다. <br />
                         남겨주신 연락처로 1~2영업일 내에 담당 컨설턴트가 연락드릴 예정입니다.
                     </p>
-                    <Link href="/">
-                        <Button className="w-full h-12 text-base font-bold bg-indigo-600 hover:bg-indigo-700">
-                            홈으로 돌아가기
-                        </Button>
+                    <Link href={back} className="flex min-h-12 w-full items-center justify-center rounded-lg bg-indigo-600 font-bold text-white hover:bg-indigo-700">{backText}
                     </Link>
                 </motion.div>
             </div>
@@ -133,16 +142,16 @@ export default function ConsultationApplyPage() {
     return (
         <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto">
-                <Link href="/" className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 mb-8 transition-colors">
+                <Link href={back} className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 mb-8 transition-colors">
                     <ArrowLeft size={16} className="mr-2" />
-                    홈으로 돌아가기
+                    {backText}
                 </Link>
 
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                     <div className="bg-indigo-950 p-8 sm:p-10 text-white">
                         <h1 className="text-2xl sm:text-3xl font-bold mb-3">전문가 1:1 맞춤 컨설팅 신청</h1>
                         <p className="text-indigo-200 text-sm sm:text-base">
-                            기업의 현황을 가장 잘 아는 전문 컨설턴트가 배정되어 실질적인 해결책을 제안해 드립니다.
+                            {from === 'report' ? '진단 결과는 자동 첨부되지 않습니다. 상담받고 싶은 영역과 질문만 적어주세요.' : preset ? '선택하신 목적에 맞춰 관심 분야와 상담 내용을 채워 두었습니다. 자유롭게 수정하세요.' : '진단 없이도 신청할 수 있습니다. 지금 가장 궁금한 점을 알려주세요.'}
                         </p>
                     </div>
 

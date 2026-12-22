@@ -18,6 +18,7 @@ test('existing Google reauthentication uses the current UID and confirms the ser
       if(name==='react/jsx-runtime')return {jsx,jsxs:jsx,Fragment:'fragment'};
       if(name==='next/link')return {default:'a'};
       if(name==='firebase/auth')return {GoogleAuthProvider:class{},reauthenticateWithPopup:async()=>{reauthCalls++;return {user:scenario==='different-uid'?{...user,uid:'other'}:user}},signInWithCustomToken:async()=>{},signOut:async()=>{}};
+      if(name==='@/lib/service-return')return {serviceReturn(){throw Error('no navigation during reauthentication')}};
       if(name==='@/lib/firebase')return {auth};
       if(name==='@/lib/auth-session-bridge')return {confirmServerSession:async()=>{confirmed++;if(scenario==='session-failure')throw Error('failed')},recordRecentLogin(){throw Error('must not record during reauthentication')}};
       if(name.endsWith('.css'))return {default:{}};

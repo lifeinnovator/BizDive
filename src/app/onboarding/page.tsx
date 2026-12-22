@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { serviceReturn } from '@/lib/service-return'
 import { createClient } from '@/lib/supabase'
 import { auth, db } from '@/lib/firebase'
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore'
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button'
 export default function OnboardingPage() {
     const router = useRouter()
     const [loading, setLoading] = useState(false)
+    const [editing, setEditing] = useState(false)
     const [ready, setReady] = useState(false)
     const [owner, setOwner] = useState<string | null>(null)
     const [formData, setFormData] = useState({
@@ -29,6 +31,12 @@ export default function OnboardingPage() {
             const supabase = createClient()
             const { data: { user } } = await supabase.auth.getUser()
 
+            const edit = new URLSearchParams(window.location.search).get('from') === 'dashboard'
+            if (edit && !user) {
+                window.location.replace('/login?next=%2Fonboarding%3Ffrom%3Ddashboard')
+                return
+            }
+            setEditing(edit)
             if (user) {
                 setOwner(user.id)
                 // Fetch profile
@@ -97,8 +105,9 @@ export default function OnboardingPage() {
                     if (previous.exists()) tx.update(ref, fields)
                     else tx.set(ref, { ...fields, id: current.uid, role: 'user', group_id: null, project_id: null, created_at: serverTimestamp() })
                 })
-                router.refresh()
-                window.location.href = '/diagnosis'
+                const next = serviceReturn(new URLSearchParams(window.location.search).get('next'))
+                const assigned = next === '/enterprise-diagnosis' || next.startsWith('/diagnosis?')
+                window.location.href = editing ? '/dashboard' : assigned ? next : '/diagnosis'
             } else {
                 // Guest User -> Save to Session -> Diagnosis
                 sessionStorage.setItem('bizdive_guest', JSON.stringify({
@@ -128,7 +137,7 @@ export default function OnboardingPage() {
                 <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => router.back()}
+                    onClick={() => editing ? router.push('/dashboard') : router.back()}
                     className="absolute top-0 left-0 -ml-2 sm:-ml-12 hover:bg-slate-200/50 rounded-full transition-colors"
                     aria-label="이전 화면으로 돌아가기"
                 >
@@ -149,7 +158,7 @@ export default function OnboardingPage() {
                         기업 정보를 확인해주세요.
                     </h2>
                     <p className="text-sm text-slate-500 font-medium">
-                        전문적인 진단을 위해 기업 정보를 선택해 주세요.
+                        {editing ? '저장 후 MY BizDive로 돌아갑니다. 이전 진단 점수는 유지됩니다.' : '진단에 사용할 기업 정보를 선택해 주세요.'}
                     </p>
                 </div>
             </div>
@@ -270,7 +279,7 @@ export default function OnboardingPage() {
                                         처리 중...
                                     </>
                                 ) : (
-                                    '진단 시작하기'
+                                    editing ? '기업정보 저장' : '진단 시작하기'
                                 )}
                             </button>
                         </div>

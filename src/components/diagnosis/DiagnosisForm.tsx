@@ -255,7 +255,7 @@ export default function DiagnosisForm({
             {/* Focus Header */}
             <header className="bg-white/80 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50">
                 <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-3 sm:gap-4 hover:opacity-80 transition-opacity">
+                    <Link href={isGuest ? "/" : "/dashboard"} className="flex items-center gap-3 sm:gap-4 hover:opacity-80 transition-opacity">
                         <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-8 sm:h-10 w-auto flex-shrink-0" />
                         <div className="border-l border-slate-200 pl-3 sm:pl-4 min-w-0">
                             <h1 className="text-[13px] sm:text-[14px] font-bold text-slate-700 tracking-tight mb-0.5 truncate">
@@ -276,7 +276,7 @@ export default function DiagnosisForm({
                             size="icon"
                             onClick={() => {
                                 if (confirm('진단을 중단하고 메인으로 돌아가시겠습니까? 진행 내용은 현재 브라우저 탭에 임시 저장됩니다.')) {
-                                    router.push('/')
+                                    router.push(isGuest ? '/' : '/dashboard')
                                 }
                             }}
                             className="rounded-xl hover:bg-slate-100"

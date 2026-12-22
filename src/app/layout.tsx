@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
 
+const serviceTitle = "BizDive(비즈다이브) | AI 경영컨설팅 & 창업멘토링"
+const serviceDescription = "첫 고객을 찾는 예비창업자부터 사업 전략을 점검하는 기업 대표까지, 무료 7D 기업경영진단과 전문가 상담으로 다음 실행 과제를 찾아보세요. AI 경영컨설팅과 창업멘토링은 출시 준비 중입니다."
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || 'https://bizdive.vercel.app'
   ),
   title: {
-    default: "비즈다이브(BizDive) | 진단에서 다음 성장 행동까지",
+    default: serviceTitle,
     template: "%s | BizDive"
   },
-  description: "비즈다이브는 7D 기업진단, 전문가 비교, 멘토링과 단계별 변화 관리를 통해 기업의 다음 성장 행동을 연결합니다.",
-  keywords: ["경영진단", "스타트업지원", "성과관리", "비즈니스모델", "데이터기반성장", "SEO", "GEO", "창업컨설팅"],
+  description: serviceDescription,
+  keywords: ["비즈다이브", "BizDive", "AI 경영컨설팅", "창업멘토링", "7D 기업경영진단", "사업계획서 검토"],
   icons: {
     icon: [
       { url: '/favicon.png?v=2' },
@@ -21,8 +24,8 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "BizDive - 진단에서 다음 성장 행동까지",
-    description: "현재 상태를 진단하고 전문가 의견, 멘토링과 단계별 변화로 다음 성장을 이어가세요.",
+    title: serviceTitle,
+    description: serviceDescription,
     type: "website",
     locale: "ko_KR",
     siteName: "비즈다이브",
@@ -63,7 +66,7 @@ export default function RootLayout({
               "name": "BizDive",
               "operatingSystem": "All",
               "applicationCategory": "BusinessApplication",
-              "description": "7D 기업진단과 전문가 비교, 멘토링 및 단계별 성장 관리를 연결하는 기업 지원 서비스입니다."
+              "description": serviceDescription
             })
           }}
         />

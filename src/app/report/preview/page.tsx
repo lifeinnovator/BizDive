@@ -128,7 +128,7 @@ export default function ReportPreviewPage() {
         try {
             if (!preview.recordId) {
                 if (!preview.attempt || !preview.source) {
-                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. 대시보드에서 저장 내역을 확인해 주세요.' })
+                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. MY BizDive에서 저장 내역을 확인해 주세요.' })
                     return
                 }
                 const result = await submitPersonal({
@@ -143,8 +143,8 @@ export default function ReportPreviewPage() {
             }
             sessionStorage.removeItem('bizdive_report_preview')
             sessionStorage.removeItem('bizdive_guest')
-            router.push('/dashboard')
-            router.refresh()
+            // Discard the pre-login route cache after registration and the confirmed save.
+            window.location.replace('/dashboard')
         } catch {
             setData({ ...preview, saveError: '저장 완료를 확인하지 못했습니다. 같은 화면에서 다시 저장해 주세요.' })
         } finally {
@@ -216,7 +216,7 @@ export default function ReportPreviewPage() {
                         <button onClick={() => router.back()} className="p-2 -ml-2 rounded-xl hover:bg-slate-100 transition-colors">
                             <ArrowLeft className="h-5 w-5 text-slate-600" />
                         </button>
-                        <Link href="/" className="flex flex-col hover:opacity-80 transition-opacity">
+                        <Link prefetch={false} href={isGuest ? "/" : "/dashboard"} className="flex flex-col hover:opacity-80 transition-opacity">
                             <h1 className="text-[16px] sm:text-[17px] font-bold text-slate-900 leading-tight flex items-center gap-2 sm:gap-3">
                                 <img src="/BizDive_Logo_Confirm.png" alt="BizDive" className="h-6 sm:h-8 w-auto" />
                                 <span className="border-l border-gray-300 pl-2 sm:pl-3">상세 진단 결과</span>
@@ -235,7 +235,7 @@ export default function ReportPreviewPage() {
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">진단 결과 저장 및 회원가입</DialogTitle>
                         <DialogDescription className="text-xs font-normal text-slate-500">
-                            진단 결과를 저장하고 대시보드에서 관리하기 위해 정보를 확인해주세요.
+                            진단 결과를 저장하고 MY BizDive에서 관리하기 위해 정보를 확인해주세요.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -505,7 +505,7 @@ export default function ReportPreviewPage() {
                                 disabled={isSaving || regLoading}
                                 className="bg-white text-slate-900 hover:bg-slate-100 font-bold h-11 px-8 rounded-xl border-none shadow-lg text-sm"
                             >
-                                {isSaving ? "저장 중..." : data.recordId ? "대시보드에서 보기" : "진단 결과 저장하기"}
+                                {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
                             </Button>
                         </div>
                     </div>

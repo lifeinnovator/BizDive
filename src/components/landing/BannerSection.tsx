@@ -1,30 +1,18 @@
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 
-const BannerSection = () => {
+export default function BannerSection({ member }: { member: boolean }) {
     return (
-        <section className="bg-white py-8 sm:py-12 px-6 md:px-12 border-t border-slate-200">
-            <div className="max-w-7xl mx-auto">
-                <div className="bg-[#1e1b4b] text-white rounded-none p-10 sm:p-16 text-center shadow-2xl shadow-indigo-900/10">
-                    <h2 className="text-2xl md:text-4xl font-extrabold mb-4 tracking-tighter break-keep text-white">
-                        우리 기업의 성장 통증, <br /> 혼자 고민하지 마세요.
-                    </h2>
-                    <p className="text-indigo-200/90 mb-8 sm:mb-10 text-base md:text-lg font-medium opacity-80 break-keep">
-                        진단 결과를 바탕으로 전문 컨설턴트가 <br className="sm:hidden" />
-                        1:1 맞춤 솔루션을 제안해 드립니다. <br className="sm:hidden" />
-                        <span className="font-bold text-emerald-400">(베타 기간 무료)</span>
-                    </p>
-                    <Link href="/consultation/apply" prefetch={false}>
-                        <Button
-                            className="font-bold text-indigo-900 bg-white hover:bg-slate-100 px-8 h-14 text-[16px] rounded-none shadow-sm w-full sm:w-auto"
-                        >
-                            전문가 매칭 신청하기
-                        </Button>
-                    </Link>
+        <aside className="border-y border-slate-200 bg-white px-5 py-12 sm:px-8">
+            <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 md:flex-row md:items-center">
+                <div>
+                    <h2 className="text-2xl font-bold tracking-tight text-indigo-950">이전 진단에서 무엇이 달라졌을까요?</h2>
+                    <p className="mt-2 leading-relaxed text-slate-600">MY BizDive에서 저장한 리포트를 다시 열고, 다음 진단에 쓸 기업정보를 관리하세요.</p>
                 </div>
+                <Link href={member ? "/dashboard#history" : "/login?next=%2Fdashboard%23history"} prefetch={false} className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl border border-indigo-200 px-5 font-bold text-indigo-700 hover:bg-indigo-50">
+                    내 진단 이력 보기 <ArrowRight size={16} aria-hidden />
+                </Link>
             </div>
-        </section>
-    );
-};
-
-export default BannerSection;
+        </aside>
+    )
+}
