@@ -40,6 +40,8 @@ export function socialProductionHttp(deps:Dependencies) {
         if(!['google','kakao','naver'].includes(provider)||!['login','signup','link'].includes(intent)||![termsAccepted,privacyAccepted,linkAccepted].every(value=>typeof value==='boolean'))throw Error('DENIED');
         if((intent==='signup'&&(!termsAccepted||!privacyAccepted||linkAccepted))||(intent==='link'&&(!linkAccepted||termsAccepted||privacyAccepted))||(intent==='login'&&(termsAccepted||privacyAccepted||linkAccepted)))throw Error('DENIED');
         const current=await runtime(request,deps);if(!current)return result({error:'unavailable'},404);
+        // Distinguish the caller's own verified session from an OAuth failure.
+        if(current.identity && (intent==='login'||intent==='signup'))return result({error:'already_signed_in'},409);
         const started=await current.flow.start(provider,intent,current.identity,intent==='signup'?termsAccepted&&privacyAccepted:intent==='link'?linkAccepted:false);
         const response=result({authorization:started.authorization});
         response.headers.append('Set-Cookie',cookie(bindingName,started.binding,300));

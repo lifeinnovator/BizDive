@@ -29,13 +29,20 @@ try{
   assert.equal(unsafeRequests,0);assert.equal(await page.getByRole('region',{name:'간편 로그인'}).count(),0);await context.close();
  }
  for(const width of [1440,320]){
-  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});let sent;
+  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});let sent,logouts=0;
   await context.addInitScript(method=>localStorage.setItem('bizdive_recent_login_method',method),width===320?'email':'kakao');
   await context.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.hostname!=='127.0.0.1'){outside++;outsideHosts.add(url.hostname);return route.abort()}
    if(url.pathname==='/api/auth/social/providers')return route.fulfill({json:{providers:['google','kakao','naver']}});
-   if(url.pathname==='/api/auth/social/start'){starts++;sent=JSON.parse(req.postData()??'{}');return route.fulfill({status:400,json:{error:'synthetic'}})}
+   if(url.pathname==='/api/auth/logout'){
+    logouts++;return route.fulfill({json:{success:logouts===2}});
+   }
+   if(url.pathname==='/api/auth/social/start'){
+    starts++;sent=JSON.parse(req.postData()??'{}');
+    if(sent.intent==='signup'&&!logouts)return route.fulfill({status:409,json:{error:'already_signed_in'}});
+    return route.fulfill({status:400,json:{error:'synthetic'}});
+   }
    return route.continue();
   });
   const page=await context.newPage();await page.goto(`http://127.0.0.1:${port}/login?next=%2Freport%2Fpreview`);
@@ -53,8 +60,33 @@ try{
   await page.getByLabel('이용약관에 동의합니다.').check();
   assert(await signup.isDisabled());
   await page.getByLabel('개인정보 처리에 동의합니다.').check();
-  await signup.click();await page.getByRole('status').waitFor();
+  await signup.click();await page.getByText('이미 BizDive에 로그인되어 있습니다').waitFor();
   assert.equal(sent.intent,'signup');assert.equal(sent.termsAccepted&&sent.privacyAccepted,true);
+  assert.equal(logouts,0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.screenshot({path:path.join(evidence,`signed-in-${width}.png`),fullPage:true});
+  await page.getByRole('button',{name:'현재 계정에 네이버 로그인 연결하기'}).click();
+  assert.equal(await page.getByLabel('현재 로그인한 계정에 연결합니다.').isChecked(),false);
+  assert.equal(logouts,0);
+  await page.getByRole('button',{name:'로그인으로 돌아가기'}).click();
+  await page.getByRole('button',{name:'회원가입',exact:true}).click();
+  await page.getByRole('button',{name:/카카오로 가입/}).click();
+  await page.getByLabel('이용약관에 동의합니다.').check();
+  await page.getByLabel('개인정보 처리에 동의합니다.').check();
+  await signup.click();
+  const logout=page.getByRole('button',{name:'로그아웃 후 새로 가입'});
+  await logout.click();
+  await page.getByText(/로그아웃을 확인하지 못했습니다/).waitFor();
+  await logout.click();
+  await page.getByText(/로그아웃했습니다/).waitFor();
+  assert.equal(logouts,2);
+  assert.equal(await page.getByLabel('이용약관에 동의합니다.').isChecked(),false);
+  assert.equal(await page.getByLabel('개인정보 처리에 동의합니다.').isChecked(),false);
+  assert(await signup.isDisabled());
+  await page.getByLabel('이용약관에 동의합니다.').check();
+  await page.getByLabel('개인정보 처리에 동의합니다.').check();
+  await signup.click();await page.getByText('간편 인증을 시작하지 못했습니다.').waitFor();
+  assert.equal(sent.provider,'kakao');assert.equal(sent.intent,'signup');
   await page.getByRole('button',{name:'로그인으로 돌아가기'}).click();
   await page.getByRole('button',{name:'기존 계정에 연결',exact:true}).click();
   const choose=page.getByRole('button',{name:'카카오 연결',exact:true});
@@ -69,7 +101,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   checks.push({width,providers:3,linkIntent:true});await context.close();
  }
- assert.equal(starts,6);console.log(JSON.stringify({passed:true,checks,evidence,blockedExternalAttempts:outside,blockedHosts:[...outsideHosts]}));
+ assert.equal(starts,10);console.log(JSON.stringify({passed:true,checks,evidence,blockedExternalAttempts:outside,blockedHosts:[...outsideHosts]}));
 }finally{
  await browser?.close();if(child.exitCode===null)await new Promise(resolve=>spawn('C:/Windows/System32/taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).once('exit',resolve));
 }

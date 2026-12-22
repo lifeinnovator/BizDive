@@ -286,6 +286,31 @@ test('Google reauthentication without a client session restores only an existing
   response=await handlers.link(post('/link',{agreed:true},`${original}; bizdive-session=existing-a`));assert.equal(response.status,200);
   assert.equal((await complete(f.flow,'kakao','login')).uid,'existing-a');
 });
+test('a signed-in browser must choose link or logout before a new signup or login',async()=>{
+  const f=fixture();
+  const handlers=httpModule.socialProductionHttp({runtime:async(_host,session)=>({
+    flow:f.flow,identity:session?f.identity('existing-a'):null
+  })});
+  const host='www.bizdive.kr',origin='https://www.bizdive.kr';
+  function post(provider,intent,signedIn=true){
+    return handlers.start(new Request(origin+'/api/auth/social/start',{method:'POST',
+      headers:{host,origin,'content-type':'application/json',cookie:signedIn?'bizdive-session=synthetic':''},
+      body:JSON.stringify({provider,intent,termsAccepted:intent==='signup',privacyAccepted:intent==='signup',linkAccepted:intent==='link'})}));
+  }
+  for(const provider of ['google','kakao','naver']){
+    for(const intent of ['signup','login']){
+      const blocked=await post(provider,intent);
+      assert.equal(blocked.status,409);
+      assert.deepEqual(await blocked.json(),{error:'already_signed_in'});
+      assert.equal(blocked.headers.get('set-cookie'),null);
+      assert.equal(blocked.headers.get('cache-control'),'no-store');
+    }
+    assert.equal((await post(provider,'link')).status,200);
+    assert.equal((await post(provider,'signup',false)).status,200);
+  }
+  assert.deepEqual(f.created,[]);
+});
+
 test('HTTP signup requires consent and creates a one-time session ticket for each provider',async()=>{
  for(const providerName of ['google','kakao','naver']){
   const f=fixture(),tickets=ticketModule.socialSessionTicket({db:f.db,eligible:async uid=>f.created.includes(uid),mint:async uid=>`synthetic-token-for-${uid}`});

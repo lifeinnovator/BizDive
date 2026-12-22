@@ -31,6 +31,7 @@ export default function SocialProduction({recentLogin=null,onAvailable}:{recentL
   const [intent,setIntent]=useState<SocialIntent>('login'),[terms,setTerms]=useState(false),[privacy,setPrivacy]=useState(false);
   const [connect,setConnect]=useState(false),[needLogin,setNeedLogin]=useState(false),[agreed,setAgreed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   const [linkedReturn,setLinkedReturn]=useState<string | null>(null);
+  const [sessionConflict,setSessionConflict]=useState<SocialProvider|null>(null);
   const finishing=useRef(false);
   useEffect(()=>{
     void (async()=>{try{
@@ -62,7 +63,21 @@ export default function SocialProduction({recentLogin=null,onAvailable}:{recentL
   },[onAvailable]);
 
   function choose(next:SocialIntent, selected:SocialProvider|null=null) {
+    setSessionConflict(null);
     setIntent(next);setProvider(selected);setTerms(false);setPrivacy(false);setAgreed(false);setMessage('');
+  }
+  async function logoutToContinue(){
+    if(!sessionConflict||busy)return;
+    setBusy(true);setMessage('');
+    try{
+      await signOut(auth);
+      const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error'});
+      if(!response.ok||(await response.json())?.success!==true)throw Error();
+      choose(intent,intent==='signup'?sessionConflict:null);
+      setMessage(intent==='signup'?'로그아웃했습니다. 새 계정에 가입하려면 약관과 개인정보 처리 내용을 확인해 주세요.':'로그아웃했습니다. 로그인 방법을 선택해 주세요.');
+    }catch{
+      setMessage('로그아웃을 확인하지 못했습니다. MY BizDive에서 로그인 상태를 확인해 주세요.');
+    }finally{setBusy(false)}
   }
   async function start(provider:SocialProvider){
     if(!provider||busy||(intent==='signup'&&(!terms||!privacy))||(intent==='link'&&!agreed))return;
@@ -71,7 +86,11 @@ export default function SocialProduction({recentLogin=null,onAvailable}:{recentL
       const next=new URLSearchParams(window.location.search).get('next');
       if(intent!=='link')try{sessionStorage.setItem('bd-social-return',serviceReturn(next))}catch{/* optional */}
       const response=await fetch('/api/auth/social/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,intent,termsAccepted:intent==='signup'&&terms,privacyAccepted:intent==='signup'&&privacy,linkAccepted:intent==='link'&&agreed})});
-      const data:unknown=await response.json();if(!response.ok||!data||typeof data!=='object'||!('authorization' in data)||typeof data.authorization!=='string')throw Error();
+      const data:unknown=await response.json();
+      if(response.status===409&&intent!=='link'&&data&&typeof data==='object'&&'error' in data&&data.error==='already_signed_in'){
+        setSessionConflict(provider);setBusy(false);return;
+      }
+      if(!response.ok||!data||typeof data!=='object'||!('authorization' in data)||typeof data.authorization!=='string')throw Error();
       const target=new URL(data.authorization),expected=new URL(destinations[provider]);if(target.origin!==expected.origin||target.pathname!==expected.pathname)throw Error();
       window.location.assign(target.href);
     }catch{setMessage('간편 인증을 시작하지 못했습니다. 잠시 후 다시 확인해 주세요.');setBusy(false)}
@@ -110,11 +129,20 @@ export default function SocialProduction({recentLogin=null,onAvailable}:{recentL
     finally{setBusy(false)}
   }
   if(!providers.length&&!message&&!needLogin&&!connect&&!busy)return null;
-  return <section aria-label="간편 로그인" className={styles.previewChoices} data-flow={needLogin||connect||linkedReturn?'confirm':intent}>
+  return <section aria-label="간편 로그인" className={styles.previewChoices} data-flow={needLogin||connect||linkedReturn||sessionConflict?'confirm':intent}>
     {(needLogin||connect)&&<h2>기존 계정 확인</h2>}
     {needLogin&&<><p>기존 계정이 있다면 기존 로그인 방법으로 본인 확인을 마친 후 간편 로그인을 연결해 주세요. <Link href="/login?next=%2Flogin%3Fsocial%3Dconnect">이메일로 로그인</Link></p><button type="button" disabled={busy} onClick={()=>void confirmExistingGoogle()}>기존 구글 계정으로 본인 확인</button></>}
     {connect&&<><p>본인 확인한 기존 계정에 방금 인증한 간편 로그인 방법을 연결합니다.</p><label><input type="checkbox" checked={agreed} onChange={event=>setAgreed(event.target.checked)} disabled={busy}/> 현재 계정에 연결하는 데 동의합니다.</label><button type="button" disabled={!agreed||busy} onClick={()=>void link()}>기존 계정에 연결</button></>}
-    {!needLogin&&!connect&&!linkedReturn&&providers.length>0&&<>
+    {sessionConflict&&<>
+      <h2>이미 BizDive에 로그인되어 있습니다</h2>
+      <p role="status">기존 진단 기록을 계속 보려면 현재 계정에 {names[sessionConflict]} 로그인을 연결하세요. {intent==='signup'?'새 계정에는 기존 기록이 표시되지 않습니다.':'다른 계정으로 로그인하려면 먼저 로그아웃하세요.'}</p>
+      <button type="button" disabled={busy} onClick={()=>choose('link',sessionConflict)}>현재 계정에 {names[sessionConflict]} 로그인 연결하기</button>
+      <div className={styles.intentHeading}>
+        <Link href="/dashboard" prefetch={false}>MY BizDive로 이동</Link>
+        <button type="button" disabled={busy} onClick={()=>void logoutToContinue()}>{intent==='signup'?'로그아웃 후 새로 가입':'로그아웃 후 다른 계정으로 로그인'}</button>
+      </div>
+    </>}
+    {!needLogin&&!connect&&!linkedReturn&&!sessionConflict&&providers.length>0&&<>
       {intent!=='login'&&<div className={styles.intentHeading}>
         <h2>{intent==='signup'?'회원가입':'기존 계정에 연결'}</h2>
         <button type="button" onClick={()=>choose('login')} disabled={busy}>로그인으로 돌아가기</button>
