@@ -19,6 +19,12 @@ export function serviceReturn(value: string | null): string {
     return path + '?' + params.toString()
 }
 
+// Only reopen the provider selection. A return path never starts a link or grants consent.
+export function loginReturn(value: string | null): string {
+    if (value && /^\/login\?social=link-(google|kakao|naver)$/.test(value)) return value
+    return serviceReturn(value)
+}
+
 export function afterSignup(next: string): string {
     const route = serviceReturn(next)
     if (route === '/enterprise-diagnosis' || route.startsWith('/diagnosis?')) {

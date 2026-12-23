@@ -38,7 +38,8 @@ function createFlow(d:Dependencies, runtime:{projectId:string;secret:string;prod
       if(runtime.production && intent==='link' && !await d.eligible(identity!.uid))throw Error('DENIED');
       const state=token(),binding=token(),verifier=token(),ref=stateRef(state);
       const authorization=authorize(provider,config,state,verifier);
-      await d.db.runTransaction(async tx=>{const old=await tx.get(ref);if(old.exists)throw Error('CONFLICT');tx.create(ref,{provider,intent,clientHash:sha(config.clientId),redirectUri:config.redirectUri,bindingHash:sha(binding),verifier,expiresAt:stamp+300000,ttlAt:new Date(stamp+300000),used:false,agreed,uid:intent==='link'?identity!.uid:null,sessionBinding:intent==='link'?identity!.sessionBinding:null})});
+      // Firestore create is conditional on absence, without a preceding round trip.
+      await ref.create({provider,intent,clientHash:sha(config.clientId),redirectUri:config.redirectUri,bindingHash:sha(binding),verifier,expiresAt:stamp+300000,ttlAt:new Date(stamp+300000),used:false,agreed,uid:intent==='link'?identity!.uid:null,sessionBinding:intent==='link'?identity!.sessionBinding:null});
       return { state,binding,authorization };
     },
     async startGoogleReauth(continuation:string,binding:string) {
@@ -142,6 +143,7 @@ export function productionSocialFlow(d:Dependencies, runtime:{app:App;mappingKey
   const flow=createFlow(d,{projectId:target.projectId,secret:runtime.mappingKey,production:true});
   const guard=()=>verifySocialMappingKey(d.db,target.projectId,runtime.mappingKey);
   return {
+    needsReauthentication:(identity:Identity|null)=>!recent(identity,(d.now??Date.now)()),
     start:async(...args:Parameters<typeof flow.start>)=>{await guard();return flow.start(...args)},
     cancel:async(...args:Parameters<typeof flow.cancel>)=>{await guard();return flow.cancel(...args)},
     complete:async(...args:Parameters<typeof flow.complete>)=>{await guard();return flow.complete(...args)},

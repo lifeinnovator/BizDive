@@ -60,10 +60,11 @@ try{
    }
    if(url.pathname==='/api/auth/social/providers'){providerFetches++;return route.abort()}
    if(url.pathname==='/api/auth/logout'){
-    logouts++;return route.fulfill({json:{success:logouts===2}});
+    logouts++;return route.fulfill({json:{success:logouts>=2}});
    }
    if(url.pathname==='/api/auth/social/start'){
     starts++;sent=JSON.parse(req.postData()??'{}');
+    if(sent.intent==='link')return route.fulfill({status:401,json:{error:'reauth_required'}});
     if(sent.intent==='signup'&&!logouts)return route.fulfill({status:409,json:{error:'already_signed_in'}});
     return route.fulfill({status:400,json:{error:'synthetic'}});
    }
@@ -143,14 +144,38 @@ try{
   assert.equal(await page.getByLabel('현재 로그인한 계정에 연결합니다.').isChecked(),false);
   await page.getByLabel('현재 로그인한 계정에 연결합니다.').check();
   await page.screenshot({path:path.join(evidence,`link-${width}.png`),fullPage:true});
-  await page.getByRole('button',{name:'동의하고 연결하기',exact:true}).click();await page.getByText('간편 인증을 시작하지 못했습니다.').waitFor();
+  await page.getByRole('button',{name:'동의하고 연결하기',exact:true}).click();
+  await page.getByText('카카오 연결을 위해 다시 로그인해 주세요').waitFor();
+  assert.equal(logouts,2);
+  await page.screenshot({path:path.join(evidence,`reauth-${width}.png`),fullPage:true});
+  await page.getByRole('button',{name:'로그아웃 후 기존 계정으로 다시 로그인'}).click();
+  await page.getByRole('heading',{name:'기존 계정으로 다시 로그인'}).waitFor();
+  assert.equal(logouts,3);
+  assert.equal(new URL(page.url()).searchParams.get('next'),'/login?social=link-kakao');
+  await page.goto(url+'?social=link-kakao');
+  await page.getByText('최근 로그인',{exact:true}).waitFor({state:'hidden'});
+  assert.equal(await choose.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByLabel('현재 로그인한 계정에 연결합니다.').isChecked(),false);
+  assert(await page.getByRole('button',{name:'동의하고 연결하기'}).isDisabled());
   assert.equal(sent.provider,'kakao');assert.equal(sent.intent,'link');assert.equal(sent.linkAccepted,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(url+'?next=%2Flogin%3Fsocial%3Dconnect');
   await page.getByText('최근 로그인',{exact:true}).waitFor();
   assert(await page.locator('#login-email').isVisible());
+  let releaseFinish;
+  const finishWait=new Promise(resolve=>{releaseFinish=resolve});
+  await page.route('**/api/auth/social/finish',async route=>{await finishWait;return route.fulfill({status:400,json:{error:'synthetic'}})});
+  await page.goto(url+'?social=finish',{waitUntil:'domcontentloaded'});
+  try{
+    await page.getByText('로그인을 완료하고 있습니다').waitFor();
+    assert.equal(await page.getByRole('button',{name:/카카오 로그인/}).count(),0);
+    assert(await emailToggle.isHidden());
+    await page.screenshot({path:path.join(evidence,`progress-${width}.png`),fullPage:true});
+  }finally{releaseFinish()}
+  await page.getByText(/로그인 상태를 확인하지 못했습니다/).waitFor();
+  assert(await kakao.isVisible());
   assert.deepEqual(errors,[]);
-  checks.push({width,providers:3,linkIntent:true,firstFrame:true,emailReset:true});await context.close();
+  checks.push({width,reauth:true,progress:true,providers:3,linkIntent:true,firstFrame:true,emailReset:true});await context.close();
  }
  assert.equal(providerFetches,0);assert.equal(starts,10);console.log(JSON.stringify({passed:true,checks,evidence,providerFetches,blockedExternalAttempts:outside,blockedHosts:[...outsideHosts]}));
 }finally{
