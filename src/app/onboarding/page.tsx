@@ -12,7 +12,12 @@ import { Button } from '@/components/ui/button'
 import { businessAges, businessSectors, diagnosisFocus, knownCode } from '@/lib/business-profile'
 import typography from '../service-font.module.css'
 
-const choiceStyle = 'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--bd-field)] px-2 py-2.5 text-center text-sm font-bold hover:bg-[var(--bd-base)] has-checked:border-[var(--bd-action)] has-checked:bg-[var(--bd-selected)] has-checked:text-[var(--bd-hover)] has-checked:ring-1 has-checked:ring-inset has-checked:ring-[var(--bd-action)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bd-action)]'
+function choiceStyle(selected: boolean) {
+    const colors = selected
+        ? 'border-[var(--bd-action)] bg-[var(--bd-selected)] text-[var(--bd-hover)] ring-1 ring-inset ring-[var(--bd-action)]'
+        : 'border-[var(--bd-field)] hover:bg-[var(--bd-base)]'
+    return `flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2.5 text-sm font-bold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bd-action)] ${colors}`
+}
 
 export default function OnboardingPage() {
     const router = useRouter()
@@ -222,8 +227,8 @@ export default function OnboardingPage() {
                             <legend className="mb-2 text-sm font-bold">창업한 지 얼마나 됐나요? <span className="text-[var(--bd-action)]">*</span></legend>
                             <div className="grid grid-cols-2 gap-2">
                                 {Object.entries(businessAges).map(([code, label]) => (
-                                    <label key={code} className={choiceStyle}>
-                                        <input type="radio" name="stage" value={code} required checked={formData.stage === code} onChange={handleChange} className="sr-only" />
+                                    <label key={code} className={choiceStyle(formData.stage === code)}>
+                                        <input type="radio" name="stage" value={code} required checked={formData.stage === code} onChange={handleChange} className="h-4 w-4 shrink-0 accent-[var(--bd-action)]" />
                                         {label}
                                     </label>
                                 ))}
@@ -249,8 +254,8 @@ export default function OnboardingPage() {
                             </p>
                             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                                 {Object.entries(diagnosisFocus).map(([code, label]) => (
-                                    <label key={code} className={choiceStyle}>
-                                        <input type="radio" name="industry" value={code} required checked={formData.industry === code} onChange={handleChange} className="sr-only" />
+                                    <label key={code} className={choiceStyle(formData.industry === code)}>
+                                        <input type="radio" name="industry" value={code} required checked={formData.industry === code} onChange={handleChange} className="h-4 w-4 shrink-0 accent-[var(--bd-action)]" />
                                         {label}
                                     </label>
                                 ))}
