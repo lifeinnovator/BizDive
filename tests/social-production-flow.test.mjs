@@ -23,7 +23,8 @@ const httpModule=load('src/lib/social-production-http.ts',{'server-only':{}});
 function memoryDb() {
   let records=new Map(),chain=Promise.resolve(),directReads=0;
   const snapshot=(store,key)=>({exists:store.has(key),data:()=>store.get(key)});
-  const db={projectId:'bizdive',seed:(name,id,value)=>{const key=`${name}/${id}`;if(value===null)records.delete(key);else records.set(key,value)},readCount:()=>directReads,collection:name=>({doc:id=>({id,key:`${name}/${id}`,get:async()=>{directReads++;return snapshot(records,`${name}/${id}`)}})}),
+  const db={projectId:'bizdive',seed:(name,id,value)=>{const key=`${name}/${id}`;if(value===null)records.delete(key);else records.set(key,value)},readCount:()=>directReads,collection:name=>({doc:id=>({id,key:`${name}/${id}`,
+      create:async value=>db.runTransaction(tx=>tx.create({key:`${name}/${id}`},value)),get:async()=>{directReads++;return snapshot(records,`${name}/${id}`)}})}),
     runTransaction:async fn=>{
       const run=chain.then(async()=>{
         const next=new Map(records);
@@ -285,6 +286,38 @@ test('Google reauthentication without a client session restores only an existing
   assert.equal(f.created.length,0);
   response=await handlers.link(post('/link',{agreed:true},`${original}; bizdive-session=existing-a`));assert.equal(response.status,200);
   assert.equal((await complete(f.flow,'kakao','login')).uid,'existing-a');
+});
+test('stale and missing sessions require reauthentication before linking, fresh links go to MY BizDive',async()=>{
+  const host='www.bizdive.kr',origin='https://'+host;
+  for(const provider of ['kakao','naver','google']){
+    const f=fixture();
+    let identity=null;
+    const handlers=httpModule.socialProductionHttp({runtime:async()=>({flow:f.flow,identity})});
+    const start=(intent='link')=>handlers.start(new Request(origin+'/api/auth/social/start',{method:'POST',
+      headers:{host,origin,'content-type':'application/json'},
+      body:JSON.stringify({provider,intent,termsAccepted:false,privacyAccepted:false,linkAccepted:intent==='link'})}));
+    for(const account of [null,f.identity('existing-a')]){
+      identity=account;f.advance(300001);
+      const blocked=await start();
+      assert.equal(blocked.status,401);
+      assert.deepEqual(await blocked.json(),{error:'reauth_required'});
+      assert.equal(blocked.headers.get('set-cookie'),null);
+    }
+    assert.deepEqual(await (await start('login')).json(),{error:'already_signed_in',reauthRequired:true});
+    identity=f.identity('existing-a');
+    const ok=await start();assert.equal(ok.status,200);
+    const binding=ok.headers.get('set-cookie').match(/__Host-bd-social-binding=([^;]+)/)[1];
+    const state=new URL((await ok.json()).authorization).searchParams.get('state');
+    const callback=()=>handlers.callback(new Request(origin+'/callback?state='+state+'&code=synthetic-code',
+      {headers:{host,cookie:'__Host-bd-social-binding='+binding}}),provider);
+    const result=await callback();
+    assert.equal(result.status,303);
+    assert.equal(result.headers.get('location'),origin+'/dashboard');
+    assert.ok(result.headers.get('set-cookie').includes('__Host-bd-social-binding=; Path=/; Max-Age=0'));
+    assert.equal((await callback()).headers.get('location'),origin+'/login?social=failed');
+    assert.equal((await complete(f.flow,provider,'login')).uid,'existing-a');
+    assert.deepEqual(f.created,[]);
+  }
 });
 test('a signed-in browser must choose link or logout before a new signup or login',async()=>{
   const f=fixture();

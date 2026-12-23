@@ -20,11 +20,8 @@ export function socialSessionTicket(d:Dependencies) {
     async issue(uid:string,provider:SocialProvider,binding:string,intent:'login'|'signup'|'reauth-google') {
       if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||!['google','kakao','naver'].includes(provider)||!['login','signup','reauth-google'].includes(intent)||(intent==='reauth-google'&&provider!=='google')||!isTicket(binding)||!await d.eligible(uid))throw Error('DENIED');
       const ticket=randomBytes(32).toString('base64url');
-      await d.db.runTransaction(async tx=>{
-        const target=ref(ticket),old=await tx.get(target);if(old.exists)throw Error('CONFLICT');
-        const expiresAt=now()+60000;
-        tx.create(target,{uid,provider,intent,bindingHash:digest(binding),expiresAt,ttlAt:new Date(expiresAt),used:false});
-      });
+      const expiresAt=now()+60000;
+      await ref(ticket).create({uid,provider,intent,bindingHash:digest(binding),expiresAt,ttlAt:new Date(expiresAt),used:false});
       return ticket;
     },
     async consume(ticket:string,binding:string) {

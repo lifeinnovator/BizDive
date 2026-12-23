@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { afterSignup, serviceReturn } from '@/lib/service-return';
+import { afterSignup, loginReturn, serviceReturn } from '@/lib/service-return';
 import Link from 'next/link';
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithCustomToken, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
@@ -31,12 +31,13 @@ export default function SocialProduction({providers,recentLogin,stage}:{
   recentLogin: LoginMethod | null;
   stage?: string;
 }) {
-  const [provider,setProvider]=useState<SocialProvider|null>(null);
-  const [intent,setIntent]=useState<SocialIntent>('login'),[terms,setTerms]=useState(false),[privacy,setPrivacy]=useState(false);
+  const resume=providers.find(value=>stage==='link-'+value)??null;
+  const [provider,setProvider]=useState<SocialProvider|null>(resume);
+  const [intent,setIntent]=useState<SocialIntent>(resume?'link':'login'),[terms,setTerms]=useState(false),[privacy,setPrivacy]=useState(false);
   const [connect,setConnect]=useState(stage==='connect'),[needLogin,setNeedLogin]=useState(stage==='connect-needed');
   const [agreed,setAgreed]=useState(false),[busy,setBusy]=useState(stage==='finish');
-  const [message,setMessage]=useState(stage==='linked'?'기존 계정에서 연결 상태를 확인한 뒤 다시 로그인해 주세요.'
-    :stage==='cancelled'?'간편 인증이 취소되었습니다.'
+  const [reauthRequired,setReauthRequired]=useState(false);
+  const [message,setMessage]=useState(stage==='cancelled'?'간편 인증이 취소되었습니다.'
     :stage==='failed'?'간편 인증을 완료하지 못했습니다. 기존 로그인 방법을 확인하거나 고객 지원에 문의해 주세요.':'');
   const [linkedReturn,setLinkedReturn]=useState<string | null>(null);
   const [sessionConflict,setSessionConflict]=useState<SocialProvider|null>(null);
@@ -51,25 +52,32 @@ export default function SocialProduction({providers,recentLogin,stage}:{
       const user=await signInWithCustomToken(auth,data.token);await confirmServerSession(await user.user.getIdToken());
       if(data.intent!=='reauth-google')try{recordRecentLogin(localStorage,data.provider as SocialProvider)}catch{/* optional */}
       let next='/dashboard';
-      if(data.intent!=='reauth-google')try{const saved=sessionStorage.getItem('bd-social-return');next=serviceReturn(saved);sessionStorage.removeItem('bd-social-return')}catch{/* optional */}
+      if(data.intent!=='reauth-google')try{const saved=sessionStorage.getItem('bd-social-return');next=loginReturn(saved);sessionStorage.removeItem('bd-social-return')}catch{/* optional */}
       window.location.replace(data.intent==='reauth-google'?'/login?social=connect':data.intent==='signup'?afterSignup(next):next);
+      return;
     }catch{
       await signOut(auth).catch(()=>{});await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
       setMessage('로그인 상태를 확인하지 못했습니다. 간편 로그인으로 다시 확인해 주세요.');window.history.replaceState(null,'','/login');
-    }finally{setBusy(false)}})();
+      setBusy(false);
+    }})();
   },[stage]);
 
   function choose(next:SocialIntent, selected:SocialProvider|null=null) {
-    setSessionConflict(null);
+    setSessionConflict(null);setReauthRequired(false);
     setIntent(next);setProvider(selected);setTerms(false);setPrivacy(false);setAgreed(false);setMessage('');
   }
-  async function logoutToContinue(){
+  async function logoutToContinue(resumeLink=false){
     if(!sessionConflict||busy)return;
     setBusy(true);setMessage('');
     try{
       await signOut(auth);
       const response=await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error'});
       if(!response.ok||(await response.json())?.success!==true)throw Error();
+      if(resumeLink){
+        const next='/login?social=link-'+sessionConflict;
+        window.location.replace('/login?next='+encodeURIComponent(next));
+        return;
+      }
       choose(intent,intent==='signup'?sessionConflict:null);
       setMessage(intent==='signup'?'로그아웃했습니다. 새 계정에 가입하려면 약관과 개인정보 처리 내용을 확인해 주세요.':'로그아웃했습니다. 로그인 방법을 선택해 주세요.');
     }catch{
@@ -81,11 +89,15 @@ export default function SocialProduction({providers,recentLogin,stage}:{
     setBusy(true);setMessage('');
     try{
       const next=new URLSearchParams(window.location.search).get('next');
-      if(intent!=='link')try{sessionStorage.setItem('bd-social-return',serviceReturn(next))}catch{/* optional */}
+      if(intent!=='link')try{sessionStorage.setItem('bd-social-return',loginReturn(next))}catch{/* optional */}
       const response=await fetch('/api/auth/social/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,intent,termsAccepted:intent==='signup'&&terms,privacyAccepted:intent==='signup'&&privacy,linkAccepted:intent==='link'&&agreed})});
       const data:unknown=await response.json();
       if(response.status===409&&intent!=='link'&&data&&typeof data==='object'&&'error' in data&&data.error==='already_signed_in'){
+        setReauthRequired('reauthRequired' in data&&data.reauthRequired===true);
         setSessionConflict(provider);setBusy(false);return;
+      }
+      if(response.status===401&&intent==='link'&&data&&typeof data==='object'&&'error' in data&&data.error==='reauth_required'){
+        setAgreed(false);setReauthRequired(true);setSessionConflict(provider);setBusy(false);return;
       }
       if(!response.ok||!data||typeof data!=='object'||!('authorization' in data)||typeof data.authorization!=='string')throw Error();
       const target=new URL(data.authorization),expected=new URL(destinations[provider]);if(target.origin!==expected.origin||target.pathname!==expected.pathname)throw Error();
@@ -125,18 +137,27 @@ export default function SocialProduction({providers,recentLogin,stage}:{
     }catch{setMessage('기존 구글 로그인 상태를 확인하지 못했습니다. 기존 로그인 방법으로 본인 확인을 진행해 주세요.')}
     finally{setBusy(false)}
   }
+  if(stage==='finish'&&busy)return <section aria-label="간편 로그인" className={styles.previewChoices} data-flow="confirm">
+    <h2 role="status" className={styles.progress}>로그인을 완료하고 있습니다</h2>
+  </section>;
   if(!providers.length&&!message&&!needLogin&&!connect&&!busy)return null;
   return <section aria-label="간편 로그인" className={styles.previewChoices} data-flow={needLogin||connect||linkedReturn||sessionConflict?'confirm':intent}>
     {(needLogin||connect)&&<h2>기존 계정 확인</h2>}
     {needLogin&&<><p>기존 계정이 있다면 기존 로그인 방법으로 본인 확인을 마친 후 간편 로그인을 연결해 주세요. <Link href="/login?next=%2Flogin%3Fsocial%3Dconnect">이메일로 로그인</Link></p><button type="button" disabled={busy} onClick={()=>void confirmExistingGoogle()}>기존 구글 계정으로 본인 확인</button></>}
     {connect&&<><p>본인 확인한 기존 계정에 방금 인증한 간편 로그인 방법을 연결합니다.</p><label><input type="checkbox" checked={agreed} onChange={event=>setAgreed(event.target.checked)} disabled={busy}/> 현재 계정에 연결하는 데 동의합니다.</label><button type="button" disabled={!agreed||busy} onClick={()=>void link()}>기존 계정에 연결</button></>}
     {sessionConflict&&<>
+      {reauthRequired?<><h2>{names[sessionConflict]} 연결을 위해 다시 로그인해 주세요</h2>
+      <p role="status">기존 진단 기록이 있는 계정으로 로그인하면 {names[sessionConflict]} 연결 화면으로 돌아옵니다. 5분 안에 연결을 마쳐 주세요.</p>
+      <button type="button" disabled={busy} onClick={()=>void logoutToContinue(true)}>로그아웃 후 기존 계정으로 다시 로그인</button>
+      </>:<>
       <h2>이미 BizDive에 로그인되어 있습니다</h2>
       <p role="status">기존 진단 기록을 계속 보려면 현재 계정에 {names[sessionConflict]} 로그인을 연결하세요. {intent==='signup'?'새 계정에는 기존 기록이 표시되지 않습니다.':'다른 계정으로 로그인하려면 먼저 로그아웃하세요.'}</p>
       <button type="button" disabled={busy} onClick={()=>choose('link',sessionConflict)}>현재 계정에 {names[sessionConflict]} 로그인 연결하기</button>
+      </>}
       <div className={styles.intentHeading}>
         <Link href="/dashboard" prefetch={false}>MY BizDive로 이동</Link>
-        <button type="button" disabled={busy} onClick={()=>void logoutToContinue()}>{intent==='signup'?'로그아웃 후 새로 가입':'로그아웃 후 다른 계정으로 로그인'}</button>
+        {intent!=='link'&&<button type="button" disabled={busy} onClick={()=>void logoutToContinue()}>{intent==='signup'?'로그아웃 후 새로 가입':'로그아웃 후 다른 계정으로 로그인'}</button>}
+        {intent==='link'&&<button type="button" onClick={()=>choose('login')} disabled={busy}>로그인으로 돌아가기</button>}
       </div>
     </>}
     {!needLogin&&!connect&&!linkedReturn&&!sessionConflict&&providers.length>0&&<>
@@ -145,7 +166,7 @@ export default function SocialProduction({providers,recentLogin,stage}:{
         <button type="button" onClick={()=>choose('login')} disabled={busy}>로그인으로 돌아가기</button>
       </div>}
       {intent==='signup'&&<p>이미 가입했다면 이전 방법으로 로그인해 주세요. 새 계정에는 기존 기록이 표시되지 않습니다.</p>}
-      {intent==='link'&&<p>기존 계정으로 로그인한 상태에서 추가할 방법을 선택해 주세요.</p>}
+      {intent==='link'&&<p>{provider?'현재 계정에 '+names[provider]+' 로그인을 추가합니다. 기존 진단 기록은 그대로 유지됩니다.':'기존 계정으로 로그인한 상태에서 추가할 방법을 선택해 주세요.'}</p>}
       <div className={styles.providerList}>
         {providers.map(value=><button key={value} type="button"
           className={`${styles.providerButton} ${providerStyles[value]}`} disabled={busy}
@@ -171,6 +192,6 @@ export default function SocialProduction({providers,recentLogin,stage}:{
       </div>}
     </>}
     {linkedReturn&&<Link href={linkedReturn}>연결한 계정으로 계속하기</Link>}
-    {busy&&<p role="status">로그인 상태를 확인하고 있습니다.</p>}{message&&<p role="status">{message}</p>}
+    {busy&&<p role="status" className={styles.progress}>{sessionConflict?'로그아웃하고 있습니다.':'인증을 진행하고 있습니다.'}</p>}{message&&<p role="status">{message}</p>}
   </section>;
 }

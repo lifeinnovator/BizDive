@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useState } from 'react';
-import { serviceReturn } from '@/lib/service-return';
+import { loginReturn } from '@/lib/service-return';
 import Link from 'next/link';
 import { signInEmail } from '@/lib/email-login';
 import { Button } from '@/components/ui/button';
@@ -118,7 +118,7 @@ export default function LoginForm({ providers, loginTitle, emailConnect, stage }
                 } catch { /* Browser storage is optional. */ }
 
                 const requestedPath = new URLSearchParams(window.location.search).get('next');
-                const safePath = requestedPath === '/login?social=connect' ? requestedPath : serviceReturn(requestedPath);
+                const safePath = requestedPath === '/login?social=connect' ? requestedPath : loginReturn(requestedPath);
                 window.location.replace(safePath);
             }
         } catch {

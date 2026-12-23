@@ -41,7 +41,11 @@ export function socialProductionHttp(deps:Dependencies) {
         if((intent==='signup'&&(!termsAccepted||!privacyAccepted||linkAccepted))||(intent==='link'&&(!linkAccepted||termsAccepted||privacyAccepted))||(intent==='login'&&(termsAccepted||privacyAccepted||linkAccepted)))throw Error('DENIED');
         const current=await runtime(request,deps);if(!current)return result({error:'unavailable'},404);
         // Distinguish the caller's own verified session from an OAuth failure.
-        if(current.identity && (intent==='login'||intent==='signup'))return result({error:'already_signed_in'},409);
+        const needsLogin=current.flow.needsReauthentication(current.identity);
+        if(current.identity && (intent==='login'||intent==='signup')){
+          return result({error:'already_signed_in',...(needsLogin?{reauthRequired:true}:{})},409);
+        }
+        if(intent==='link'&&needsLogin)return result({error:'reauth_required'},401);
         const started=await current.flow.start(provider,intent,current.identity,intent==='signup'?termsAccepted&&privacyAccepted:intent==='link'?linkAccepted:false);
         const response=result({authorization:started.authorization});
         response.headers.append('Set-Cookie',cookie(bindingName,started.binding,300));
@@ -72,7 +76,12 @@ export function socialProductionHttp(deps:Dependencies) {
           const ticket=await current.tickets.issue(outcome.uid,provider,binding,outcome.intent);
           return redirect(request,'finish',[cookie(ticketName,ticket,60)]);
         }
-        if(outcome.kind==='linked')return redirect(request,'linked',[cookie(bindingName,'',0)]);
+        if(outcome.kind==='linked'){
+          const h=headers();
+          h.set('Location',allowedOrigin(request)+'/dashboard');
+          h.append('Set-Cookie',cookie(bindingName,'',0));
+          return new Response(null,{status:303,headers:h});
+        }
         throw Error('DENIED');
       }catch{return googleBinding?redirect(request,'connect-needed',[cookie(googleBindingName,'',0),cookie(googleTicketName,'',0)]):redirect(request,'failed',[cookie(bindingName,'',0),cookie(ticketName,'',0),cookie(continuationName,'',0)])}
     },

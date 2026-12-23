@@ -40,6 +40,10 @@
 .page .rememberRow { flex-wrap:wrap; column-gap:6px; padding:0; margin-top:6px }
 .page .rememberRow button { padding:0; color:var(--bd-hover) }
 .previewChoices { display:grid; gap:12px; font-size:14px; line-height:1.55 }
+.previewChoices .progress { display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 0; border:0; background:transparent }
+.progress::before { content:""; flex:none; width:18px; height:18px; border:2px solid var(--bd-edge); border-top-color:var(--bd-action); border-radius:50%; animation:spin .85s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce) { .progress::before { animation:none } }
 .previewChoices h2,.emailHeading h2 { font-size:17px; font-weight:700 }
 .providerList { display:grid; gap:10px }
 .providerButton,.emailHeading button {
