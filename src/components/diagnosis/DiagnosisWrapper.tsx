@@ -47,6 +47,7 @@ export default function DiagnosisWrapper({ initialQuestions, user, profile, isGu
                 email: guestData.email,
                 stage: guestData.stage,
                 industry: guestData.industry,
+                business_sector: guestData.business_sector,
                 // Add dummy ID/Metadata to mimic profile structure for form
                 id: 'guest',
                 role: 'guest'
