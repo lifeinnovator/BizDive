@@ -44,6 +44,7 @@ async function report(uid, profiles = {}, record = legacy, profileError = null) 
     const page = load('src/app/report/[id]/page.tsx', {
         '@/lib/supabase-server': { createClient: () => client },
         '@/lib/scoring-utils': scoring,
+        '@/lib/business-profile': load('src/lib/business-profile.ts'),
         '@/data/feedback': load('src/data/feedback.ts'),
         '@/utils/roadmapEngine': load('src/utils/roadmapEngine.ts'),
         '@/utils/diagnosisInterpretation': load('src/utils/diagnosisInterpretation.ts'),
@@ -67,6 +68,15 @@ test('legacy owner can read the original score without a profile, date or comple
     assert.doesNotMatch(html, /NaN|undefined/)
     await assert.rejects(report('owner', {}, legacy, Error('offline')), /profile_not_found/)
 })
+test('historical report shows the recorded focus and age even after profile edits', async () => {
+    const html = await report('owner', { owner: { stage: 'P', industry: 'H', business_sector: 'agriculture' } },
+        { ...legacy, diagnosis_stage: 'V', diagnosis_industry: 'CT' })
+    assert.match(html, /3년 초과 7년 이하/)
+    assert.match(html, /교육·콘텐츠·지식 서비스/)
+    assert.doesNotMatch(html, /창업 준비 중|농림수산·원물 생산/)
+    assert.match(html, /61\.2/)
+})
+
 test('missing profiles never confer access to another member’s report', async () => {
     await assert.rejects(report(null), /login\?next=/)
     await assert.rejects(report('other'), /notFound/)

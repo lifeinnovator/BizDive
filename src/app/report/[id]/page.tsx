@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+import { businessAges, diagnosisFocus, optionLabel } from '@/lib/business-profile'
 import { createClient } from '@/lib/supabase-server'
 import { notFound, redirect, unstable_rethrow } from 'next/navigation'
 import { getGradeInfo, ITEMIZED_DIMENSION_KR } from '@/data/feedback'
@@ -105,16 +106,8 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
             return 'bg-rose-500'
         }
 
-        const STAGE_LABELS: Record<string, string> = {
-            P: '예비창업', E: '초기창업', V: '벤처/도약', M: '중소/중견'
-        }
-
-        const INDUSTRY_LABELS: Record<string, string> = {
-            I: 'IT/SaaS', H: '제조/소재/HW', L: '서비스/F&B/로컬', CT: '콘텐츠/IP/지식서비스'
-        }
-
-        const profileStageLabel = STAGE_LABELS[profile?.stage] || profile?.stage || '미설정'
-        const profileIndustryLabel = INDUSTRY_LABELS[profile?.industry] || profile?.industry || '미설정'
+        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '미설정'
+        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '미설정'
 
         return (
             <div className="min-h-screen bg-gray-50 pb-12 print:bg-white print:pb-0">
@@ -158,7 +151,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {reportDate}
                             </p>
                             <p className="text-slate-500 mt-1 font-medium text-sm">
-                                [ {profileStageLabel} | {profileIndustryLabel} ]
+                                [ {profileStageLabel} | 진단 분야 · {profileIndustryLabel} ]
                             </p>
                         </div>
                     </div>
@@ -170,7 +163,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 <div>
                                     <div className="flex items-center gap-3 mb-2">
                                         <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
-                                            {profileStageLabel} | {profileIndustryLabel}
+                                            {profileStageLabel} | 진단 분야 · {profileIndustryLabel}
                                         </Badge>
                                     </div>
                                     <h2 className="text-2xl font-bold tracking-tight mb-2">

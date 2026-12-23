@@ -9,6 +9,10 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { businessAges, businessSectors, diagnosisFocus, knownCode } from '@/lib/business-profile'
+import typography from '../service-font.module.css'
+
+const choiceStyle = 'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--bd-field)] px-2 py-2.5 text-center text-sm font-bold hover:bg-[var(--bd-base)] has-checked:border-[var(--bd-action)] has-checked:bg-[var(--bd-selected)] has-checked:text-[var(--bd-hover)] has-checked:ring-1 has-checked:ring-inset has-checked:ring-[var(--bd-action)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bd-action)]'
 
 export default function OnboardingPage() {
     const router = useRouter()
@@ -18,8 +22,9 @@ export default function OnboardingPage() {
     const [owner, setOwner] = useState<string | null>(null)
     const [formData, setFormData] = useState({
         company_name: '',
-        stage: 'P',
-        industry: 'I',
+        stage: '',
+        business_sector: '',
+        industry: '',
         user_name: '',
         user_title: '',
         email: ''
@@ -40,11 +45,12 @@ export default function OnboardingPage() {
             if (user) {
                 setOwner(user.id)
                 // Fetch profile
-                const { data: profile } = await supabase
+                const { data: profile, error } = await supabase
                     .from('profiles')
                     .select('*')
                     .eq('id', user.id)
-                    .single()
+                    .maybeSingle()
+                if (error) throw error
 
                 if (profile) {
                     setFormData(prev => ({
@@ -52,8 +58,9 @@ export default function OnboardingPage() {
                         company_name: profile.company_name || '',
                         user_name: profile.user_name || '',
                         user_title: profile.user_title || '',
-                        stage: profile.stage || 'P',
-                        industry: profile.industry || 'I',
+                        stage: knownCode(businessAges, profile.stage),
+                        business_sector: knownCode(businessSectors, profile.business_sector),
+                        industry: knownCode(diagnosisFocus, profile.industry),
                         email: user.email || ''
                     }))
                 } else {
@@ -82,8 +89,13 @@ export default function OnboardingPage() {
         setFormData({ ...formData, [e.target.name]: e.target.value })
     }
 
+    const canSubmit = ready && !loading && formData.company_name.trim() &&
+        knownCode(businessAges, formData.stage) && knownCode(businessSectors, formData.business_sector) &&
+        knownCode(diagnosisFocus, formData.industry)
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!canSubmit) return
         setLoading(true)
 
         try {
@@ -97,7 +109,8 @@ export default function OnboardingPage() {
                 await runTransaction(db, async tx => {
                     const previous = await tx.get(ref)
                     const fields = {
-                        company_name: formData.company_name, stage: formData.stage,
+                        company_name: formData.company_name.trim(), stage: formData.stage,
+                        business_sector: formData.business_sector,
                         industry: formData.industry, user_name: formData.user_name,
                         user_title: formData.user_title, updated_at: new Date().toISOString(),
                         ...(current.email ? { email: current.email } : {}),
@@ -113,7 +126,8 @@ export default function OnboardingPage() {
                 sessionStorage.setItem('bizdive_guest', JSON.stringify({
                     username: formData.user_name,
                     email: formData.email,
-                    company_name: formData.company_name,
+                    company_name: formData.company_name.trim(),
+                    business_sector: formData.business_sector,
                     user_title: formData.user_title,
                     stage: formData.stage,
                     industry: formData.industry,
@@ -132,7 +146,7 @@ export default function OnboardingPage() {
     }
 
     return (
-        <div className="min-h-screen bg-[var(--bd-base)] text-[var(--bd-ink)] px-3 py-6 sm:px-6 sm:py-10 break-keep [overflow-wrap:anywhere]">
+        <div className={`${typography.service} min-h-screen bg-[var(--bd-base)] text-[var(--bd-ink)] px-3 py-6 sm:px-6 sm:py-10 break-keep [overflow-wrap:anywhere]`}>
             <div className="mx-auto w-full max-w-lg relative">
                 <Button
                     variant="ghost"
@@ -155,10 +169,10 @@ export default function OnboardingPage() {
                         />
                     </div>
                     <h1 className="text-2xl font-bold leading-snug tracking-tight mb-2">
-                        기업 정보를 확인해주세요.
+                        기업 정보
                     </h1>
                     <p className="text-sm leading-relaxed text-[var(--bd-text)]">
-                        {editing ? '저장 후 MY BizDive로 돌아갑니다. 이전 진단 점수는 유지됩니다.' : '진단에 사용할 기업 정보를 선택해 주세요.'}
+                        {editing ? '저장 후 MY BizDive로 돌아갑니다. 이전 진단 점수는 유지됩니다.' : '창업을 준비 중이라면 임시 기업명을 적어도 됩니다.'}
                     </p>
                 </div>
             </div>
@@ -176,6 +190,7 @@ export default function OnboardingPage() {
                                 type="text"
                                 name="company_name"
                                 id="company_name"
+                                disabled={!ready || loading}
                                 required
                                 value={formData.company_name}
                                 onChange={handleChange}
@@ -193,6 +208,7 @@ export default function OnboardingPage() {
                                 type="text"
                                 name="user_title"
                                 id="user_title"
+                                disabled={!ready || loading}
                                 value={formData.user_title}
                                 onChange={handleChange}
                                 placeholder="예: 대표이사"
@@ -202,59 +218,41 @@ export default function OnboardingPage() {
 
                         <div className="h-px bg-[var(--bd-edge)] w-full" />
 
-                        {/* Growth Stage - Card Grid */}
-                        <fieldset className="min-w-0">
-                            <legend className="mb-2 text-sm font-bold text-[var(--bd-ink)]">
-                                성장 단계 <span className="text-[var(--bd-action)] ml-1">*</span>
-                            </legend>
+                        <fieldset className="min-w-0" disabled={!ready || loading}>
+                            <legend className="mb-2 text-sm font-bold">창업한 지 얼마나 됐나요? <span className="text-[var(--bd-action)]">*</span></legend>
                             <div className="grid grid-cols-2 gap-2">
-                                {[
-                                    { id: 'P', label: '예비창업', sub: 'Pre-Startup' },
-                                    { id: 'E', label: '초기창업', sub: '3년 이내' },
-                                    { id: 'V', label: '도약/벤처', sub: '7년 이내' },
-                                    { id: 'M', label: '중소/중견', sub: '8년 이상' },
-                                ].map((item) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => setFormData({ ...formData, stage: item.id })}
-                                        aria-pressed={formData.stage === item.id}
-                                        className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-[var(--bd-field)] py-2.5 px-1 text-sm hover:bg-[var(--bd-base)] aria-pressed:border-[var(--bd-action)] aria-pressed:bg-[var(--bd-selected)] aria-pressed:text-[var(--bd-hover)] aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-[var(--bd-action)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bd-action)]"
-                                    >
-                                        <span className="font-bold">
-                                            {item.label}
-                                        </span>
-                                        <span className="mt-0.5 text-[13px] text-[var(--bd-text)]">
-                                            {item.sub}
-                                        </span>
-                                    </button>
+                                {Object.entries(businessAges).map(([code, label]) => (
+                                    <label key={code} className={choiceStyle}>
+                                        <input type="radio" name="stage" value={code} required checked={formData.stage === code} onChange={handleChange} className="sr-only" />
+                                        {label}
+                                    </label>
                                 ))}
                             </div>
                         </fieldset>
 
-                        {/* Industry - Card Grid */}
-                        <fieldset className="min-w-0">
-                            <legend className="mb-2 text-sm font-bold text-[var(--bd-ink)]">
-                                산업 분야 <span className="text-[var(--bd-action)] ml-1">*</span>
-                            </legend>
-                            <div className="grid grid-cols-2 gap-2">
-                                {[
-                                    { id: 'I', label: 'IT/SW/SaaS' },
-                                    { id: 'H', label: '제조/하드웨어' },
-                                    { id: 'L', label: '로컬/서비스/F&B' },
-                                    { id: 'CT', label: '콘텐츠/IP' },
-                                ].map((item) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => setFormData({ ...formData, industry: item.id })}
-                                        aria-pressed={formData.industry === item.id}
-                                        className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-[var(--bd-field)] py-2.5 px-1 text-sm hover:bg-[var(--bd-base)] aria-pressed:border-[var(--bd-action)] aria-pressed:bg-[var(--bd-selected)] aria-pressed:text-[var(--bd-hover)] aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-[var(--bd-action)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bd-action)]"
-                                    >
-                                        <span className="font-bold">
-                                            {item.label}
-                                        </span>
-                                    </button>
+                        <div>
+                            <label htmlFor="business_sector" className="mb-2 block text-sm font-bold">주요 업종 <span className="text-[var(--bd-action)]">*</span></label>
+                            <select id="business_sector" name="business_sector" required disabled={!ready || loading}
+                                value={formData.business_sector} onChange={handleChange}
+                                className="block w-full min-h-12 rounded-xl border border-[var(--bd-field)] bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-[var(--bd-action)]">
+                                <option value="" disabled>주요 업종을 선택해 주세요</option>
+                                {Object.entries(businessSectors).map(([code, label]) => (
+                                    <option key={code} value={code}>{label}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <fieldset className="min-w-0" disabled={!ready || loading}>
+                            <legend className="text-sm font-bold">어떤 사업을 진단할까요? <span className="text-[var(--bd-action)]">*</span></legend>
+                            <p className="mt-1 mb-3 text-sm leading-relaxed text-[var(--bd-text)]">
+                                선택한 분야에 따라 7D 진단 문항이 달라집니다. 예를 들어 학습 앱은 ‘소프트웨어·디지털 서비스’, 강의는 ‘교육·콘텐츠·지식 서비스’를 선택하세요.
+                            </p>
+                            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                                {Object.entries(diagnosisFocus).map(([code, label]) => (
+                                    <label key={code} className={choiceStyle}>
+                                        <input type="radio" name="industry" value={code} required checked={formData.industry === code} onChange={handleChange} className="sr-only" />
+                                        {label}
+                                    </label>
                                 ))}
                             </div>
                         </fieldset>
@@ -262,7 +260,7 @@ export default function OnboardingPage() {
                         <div className="pt-2">
                             <button
                                 type="submit"
-                                disabled={!ready || loading || !formData.company_name || !formData.stage || !formData.industry}
+                                disabled={!canSubmit}
                                 className="flex w-full min-h-12 justify-center items-center rounded-xl bg-[var(--bd-action)] py-3 px-4 text-base font-bold text-white enabled:hover:bg-[var(--bd-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bd-action)] disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 {loading ? (

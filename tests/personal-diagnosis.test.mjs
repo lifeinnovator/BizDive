@@ -46,6 +46,44 @@ function store() {
     }
     return { docs, db }
 }
+test('company age, sector and diagnosis focus stay independent, including legacy profiles', () => {
+    const {businessAges, businessSectors, diagnosisFocus, companySummary, knownCode} = load('business-profile')
+    assert.deepEqual(Object.keys(businessAges), ['P','E','V','M'])
+    assert.deepEqual(Object.keys(diagnosisFocus), ['I','H','L','CT'])
+    assert.equal(Object.keys(businessSectors).length, 10)
+    for (const options of [businessAges, businessSectors, diagnosisFocus]) {
+        for (const value of [undefined, null, '', 'constructor', ['P'], 'unknown']) assert.equal(knownCode(options,value),'')
+    }
+    assert.equal(companySummary({}), '')
+    const legacy = {company_name:'테스트', stage:'V', industry:'I'}
+    assert.equal(companySummary(legacy), '테스트 · 3년 초과 7년 이하 · 진단 분야 소프트웨어·디지털 서비스')
+    assert.equal(companySummary({...legacy, business_sector:'education'}), '테스트 · 3년 초과 7년 이하 · 교육·콘텐츠·지식재산')
+})
+
+test('guest registration preserves only known sectors and never changes the diagnostic question selection', async () => {
+    const {businessSectors} = load('business-profile')
+    for (const sector of Object.keys(businessSectors)) {
+        const {db, docs} = store()
+        const input = request()
+        input.registration.business_sector = sector
+        const id = await savePersonal(db,user,input,async selection => {
+            assert.deepEqual(selection,{stage:'P',industry:'CT'})
+            return questions
+        })
+        assert.equal(docs.get('profiles/OwnerA').business_sector,sector)
+        assert.equal(docs.get('diagnosis_records/' + id).diagnosis_industry,'CT')
+        assert.equal(docs.get('diagnosis_records/' + id).total_score,1.4)
+        input.registration.business_sector = 'trade'
+        assert.equal(await savePersonal(db,user,input,async () => assert.fail()),id)
+        assert.equal(docs.get('profiles/OwnerA').business_sector,sector)
+    }
+    const {db, docs} = store()
+    const input = request()
+    input.registration.business_sector = '__proto__'
+    await assert.rejects(savePersonal(db,user,input,async () => questions),/PROFILE/)
+    assert.equal(docs.size,0)
+})
+
 test('all 16 basic selections use equal-weight means, not submitted scores or privileges', async () => {
     for (const stage of ['P','E','V','M']) {
         for (const industry of ['I','H','L','CT']) {

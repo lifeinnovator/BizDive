@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase-server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import DiagnosisHistoryList from '@/components/dashboard/DiagnosisHistoryList'
-import { STAGE_LABELS, INDUSTRY_LABELS } from '@/data/feedback'
+import { companySummary } from '@/lib/business-profile'
 import LogoutButton from './LogoutButton'
 import { savedGrade, scoreBasis, type SavedDiagnosis } from '@/lib/scoring-utils'
 import { prepareHistory } from './history'
@@ -21,7 +21,10 @@ export default async function DashboardPage() {
         supabase.from('diagnosis_records').select('*').eq('user_id', user.id),
     ])
     const profile = profileRes.data
-    const business = [profile?.company_name, STAGE_LABELS[profile?.stage], INDUSTRY_LABELS[profile?.industry]].filter(Boolean).join(' · ')
+    const business = companySummary({
+        company_name: profile?.company_name, stage: profile?.stage,
+        industry: profile?.industry, business_sector: profile?.business_sector,
+    })
     const history = prepareHistory((recordsRes.data ?? []).map((record: SavedDiagnosis & { id: string }) => ({
         ...record, scoreBasis: scoreBasis(record), savedGrade: savedGrade(record),
     })))

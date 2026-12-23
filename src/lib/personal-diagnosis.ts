@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { getGrade, scorePersonal7D, PERSONAL_SCORING_VERSION } from './scoring-utils'
 import { questionFingerprint } from './question-fingerprint'
+import { businessSectors, knownCode } from './business-profile'
 
 type Member = { id: string, email?: string }
 type BasicQuestion = { id: string, content: string, dimension: string }
@@ -13,7 +14,7 @@ export type Submission = {
     round: number
     answers: Record<string, boolean | number>
     source: string
-    registration?: { user_name: string, company_name: string, user_title: string }
+    registration?: { user_name: string, company_name: string, user_title: string, business_sector?: string }
 }
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -50,7 +51,10 @@ export async function savePersonal(db: Firestore, user: Member | null, input: Su
         if (!result || await questionFingerprint(questions) !== source) throw Error('CHANGED')
         const { totalScore: total, sectionScores: scores } = result
         if (!owner.exists && registration) {
+            const sector = knownCode(businessSectors, registration.business_sector)
+            if (registration.business_sector !== undefined && !sector) throw Error('PROFILE')
             tx.create(profile, {
+                ...(sector ? { business_sector: sector } : {}),
                 id: user.id, role: 'user', group_id: null, project_id: null,
                 email: user.email ?? null, stage, industry,
                 company_name: registration.company_name, user_name: registration.user_name,

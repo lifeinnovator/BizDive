@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { businessAges, diagnosisFocus, optionLabel } from '@/lib/business-profile'
 import { auth } from '@/lib/firebase'
 import { createUserWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth'
 import { confirmServerSession, recordRecentLogin } from '@/lib/auth-session-bridge'
@@ -37,6 +38,7 @@ interface PreviewData {
         company_name?: string
         stage?: string
         industry?: string
+        business_sector?: string
         user_title?: string
         [key: string]: unknown
     }
@@ -50,21 +52,13 @@ interface PreviewData {
     recordId?: string | null
     source?: string
     attempt?: string
-    registration?: { user_name: string, user_title: string, company_name: string }
+    registration?: { user_name: string, user_title: string, company_name: string, business_sector?: string }
     saveError?: string
     login?: boolean
 }
 
 const DIMENSION_KR: Record<string, string> = {
     D1: '시장 기회', D2: '문제 정의', D3: '해결 가치', D4: '실행 역량', D5: '기술/구현', D6: '비즈니스 모델', D7: '성장 전략'
-}
-
-const STAGE_LABELS: Record<string, string> = {
-    P: '예비창업', E: '초기창업', V: '벤처/도약', M: '중소/중견'
-}
-
-const INDUSTRY_LABELS: Record<string, string> = {
-    I: 'IT/SaaS', H: '제조/소재/HW', L: '서비스/F&B/로컬', CT: '콘텐츠/IP/지식서비스'
 }
 
 export default function ReportPreviewPage() {
@@ -119,8 +113,8 @@ export default function ReportPreviewPage() {
         profile.stage || '',
         profile.industry || ''
     )
-    const profileStageLabel = STAGE_LABELS[profile.stage || ''] || profile.stage || '단계 미확인'
-    const profileIndustryLabel = INDUSTRY_LABELS[profile.industry || ''] || profile.industry || '산업 미확인'
+    const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '업력 미확인'
+    const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '분야 미확인'
 
     const updatePreview = (next: PreviewData) => {
         setData(next)
@@ -181,7 +175,10 @@ export default function ReportPreviewPage() {
             const { user } = await createUserWithEmailAndPassword(auth, regEmail.trim(), regPassword)
             member = {
                 ...data, isGuest: false, userId: user.uid,
-                registration: { user_name: regName, company_name: regCompany, user_title: profile.user_title || '' },
+                registration: {
+                    user_name: regName, company_name: regCompany, user_title: profile.user_title || '',
+                    ...(profile.business_sector ? { business_sector: profile.business_sector } : {}),
+                },
             }
             updatePreview(member)
             setShowRegisterModal(false)
@@ -356,7 +353,7 @@ export default function ReportPreviewPage() {
                                         {assigned ? '기관 배점' : isMean ? '7영역 평균' : '이전 배점'}
                                     </Badge>
                                     <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
-                                        {profileStageLabel} | {profileIndustryLabel}
+                                        {profileStageLabel} | 진단 분야 · {profileIndustryLabel}
                                     </Badge>
                                 </div>
                                 <h2 className="text-2xl font-bold tracking-tight mb-2">
