@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { businessAges, diagnosisFocus, optionLabel } from '@/lib/business-profile'
+import { businessAges, businessSectors, diagnosisFocus, optionLabel, specificSector } from '@/lib/business-profile'
 import { auth } from '@/lib/firebase'
 import { createUserWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth'
 import { confirmServerSession, recordRecentLogin } from '@/lib/auth-session-bridge'
@@ -47,6 +47,7 @@ interface PreviewData {
     round: number
     projectId: string | null
     scoringVersion?: string
+    sectorVersion?: string
     campaignId?: string
     templateVersionId?: string
     recordId?: string | null
@@ -113,6 +114,7 @@ export default function ReportPreviewPage() {
         profile.stage || '',
         profile.industry || ''
     )
+    const sectorLabel = !data.campaignId && data.sectorVersion === 'sector-v1' && optionLabel(businessSectors, specificSector(profile.business_sector))
     const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '업력 미확인'
     const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '분야 미확인'
 
@@ -353,7 +355,7 @@ export default function ReportPreviewPage() {
                                         {assigned ? '기관 배점' : isMean ? '7영역 평균' : '이전 배점'}
                                     </Badge>
                                     <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
-                                        {profileStageLabel} | 진단 분야 · {profileIndustryLabel}
+                                        {profileStageLabel} | {sectorLabel && sectorLabel + ' | '}진단 분야 · {profileIndustryLabel}
                                     </Badge>
                                 </div>
                                 <h2 className="text-2xl font-bold tracking-tight mb-2">

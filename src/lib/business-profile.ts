@@ -1,5 +1,4 @@
-// The age and diagnostic focus keys select the existing 7D question sets.
-// The business sector describes the company and never selects or scores questions.
+// Age and focus select the base question set. A specific sector tailors personal 7D only.
 export const businessAges = {
     P: '창업 준비 중',
     E: '창업 후 3년 이하',
@@ -18,6 +17,11 @@ export const businessSectors = {
     agriculture: '농림수산·원물 생산',
     other: '기타 업종',
     undecided: '업종 미정',
+}
+
+export function specificSector(value: unknown) {
+    const sector = knownCode(businessSectors, value)
+    return sector === 'other' || sector === 'undecided' ? '' : sector
 }
 
 export const diagnosisFocus = {

@@ -1,14 +1,9 @@
 
 import { createClient } from './supabase-server'
-import { Database } from '@/types/database'
+import type { Database } from '@/types/database'
+import { applySectorQuestions, type DiagnosisCriteria } from './sector-questions'
 
 type Question = Database['public']['Tables']['questions']['Row']
-type Profile = Database['public']['Tables']['profiles']['Row']
-
-interface DiagnosisCriteria {
-    stage: string | null
-    industry: string | null
-}
 
 // 허용된 스테이지 값 — PostgREST 필터 인젝션 방지용 화이트리스트
 const VALID_STAGES = new Set(['P', 'E', 'V', 'M'])
@@ -64,7 +59,7 @@ export async function getDiagnosisQuestions(profile: DiagnosisCriteria): Promise
         }
     }
 
-    return allQuestions.sort((a, b) => {
+    return applySectorQuestions(allQuestions, profile).sort((a, b) => {
         if (a.dimension < b.dimension) return -1
         if (a.dimension > b.dimension) return 1
         return (a.display_order || 0) - (b.display_order || 0)

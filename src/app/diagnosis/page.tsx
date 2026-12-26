@@ -3,6 +3,8 @@ import { afterSignup } from '@/lib/service-return'
 import { redirect } from 'next/navigation'
 import DiagnosisWrapper from '@/components/diagnosis/DiagnosisWrapper'
 import Link from 'next/link'
+import { questionFingerprint } from '@/lib/question-fingerprint'
+import { specificSector } from '@/lib/business-profile'
 import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
 import { getCampaignDiagnosisContext } from '@/lib/campaign-diagnosis'
 
@@ -47,11 +49,13 @@ export default async function DiagnosisPage({ searchParams }: DiagnosisPageProps
         const questions = campaignContext?.questions ?? await getDiagnosisQuestions({
             stage: typeof profile.stage === 'string' ? profile.stage : null,
             industry: typeof profile.industry === 'string' ? profile.industry : null,
+            business_sector: specificSector(profile.business_sector),
         })
 
         return (
             <DiagnosisWrapper
                 initialQuestions={questions}
+                personalSource={campaignContext ? undefined : await questionFingerprint(questions)}
                 user={user}
                 profile={campaignContext ? { ...profile, company_name: campaignContext.companyName } : profile}
                 isGuest={false}
