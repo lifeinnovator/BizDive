@@ -77,6 +77,14 @@ test('historical report shows the recorded focus and age even after profile edit
     assert.match(html, /61\.2/)
 })
 
+test('reports keep the sector recorded at submission after a profile change', async () => {
+    const html = await report('owner', { owner: { business_sector: 'agriculture' } },
+        { ...legacy, diagnosis_sector: 'professional', diagnosis_stage: 'V', diagnosis_industry: 'CT' })
+    assert.match(html, /전문·사업서비스/)
+    assert.doesNotMatch(html, /농림수산·원물 생산/)
+    assert.match(html, /61\.2/)
+})
+
 test('missing profiles never confer access to another member’s report', async () => {
     await assert.rejects(report(null), /login\?next=/)
     await assert.rejects(report('other'), /notFound/)

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-import { businessAges, diagnosisFocus, optionLabel } from '@/lib/business-profile'
+import { businessAges, businessSectors, diagnosisFocus, optionLabel } from '@/lib/business-profile'
 import { createClient } from '@/lib/supabase-server'
 import { notFound, redirect, unstable_rethrow } from 'next/navigation'
 import { getGradeInfo, ITEMIZED_DIMENSION_KR } from '@/data/feedback'
@@ -106,6 +106,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
             return 'bg-rose-500'
         }
 
+        const sectorLabel = optionLabel(businessSectors, stored.diagnosis_sector)
         const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '미설정'
         const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '미설정'
 
@@ -151,7 +152,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 {record.company_name || profile?.company_name || '회사명 미상'} | {profile?.user_name || '사용자'} | {reportDate}
                             </p>
                             <p className="text-slate-500 mt-1 font-medium text-sm">
-                                [ {profileStageLabel} | 진단 분야 · {profileIndustryLabel} ]
+                                [ {profileStageLabel} | {sectorLabel && sectorLabel + ' | '}진단 분야 · {profileIndustryLabel} ]
                             </p>
                         </div>
                     </div>
@@ -163,7 +164,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 <div>
                                     <div className="flex items-center gap-3 mb-2">
                                         <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
-                                            {profileStageLabel} | 진단 분야 · {profileIndustryLabel}
+                                            {profileStageLabel} | {sectorLabel && sectorLabel + ' | '}진단 분야 · {profileIndustryLabel}
                                         </Badge>
                                     </div>
                                     <h2 className="text-2xl font-bold tracking-tight mb-2">

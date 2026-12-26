@@ -95,6 +95,8 @@ export type SavedDiagnosis = {
     source_hash?: string
     diagnosis_stage?: string
     diagnosis_industry?: string
+    diagnosis_sector?: string
+    sector_version?: string
     total_score?: number
     dimension_scores?: Record<string, number>
 }
@@ -113,6 +115,7 @@ export function comparableScores(current: SavedDiagnosis, prior?: SavedDiagnosis
     if (!prior || scoreBasis(current) !== '7영역 평균' || scoreBasis(prior) !== '7영역 평균'
         || !current.source_hash || current.source_hash !== prior.source_hash
         || !current.diagnosis_stage || current.diagnosis_stage !== prior.diagnosis_stage
+        || current.diagnosis_sector !== prior.diagnosis_sector || current.sector_version !== prior.sector_version
         || !current.diagnosis_industry || current.diagnosis_industry !== prior.diagnosis_industry) return false
     return [current, prior].every(record => {
         let sum = 0

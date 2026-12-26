@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { submitPersonal } from '@/app/diagnosis/save-personal'
+import { businessSectors, optionLabel, specificSector } from '@/lib/business-profile'
 import { questionFingerprint } from '@/lib/question-fingerprint'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -21,11 +22,13 @@ export interface ProfileData {
     company_name?: string;
     stage?: string;
     industry?: string;
+    business_sector?: string;
     user_title?: string;
     [key: string]: unknown;
 }
 
 interface DiagnosisFormProps {
+    personalSource?: string
     questions: Question[]
     userId: string
     profile: ProfileData
@@ -37,6 +40,7 @@ interface DiagnosisFormProps {
 
 export default function DiagnosisForm({
     questions,
+    personalSource,
     userId,
     profile,
     isGuest = false,
@@ -78,9 +82,10 @@ export default function DiagnosisForm({
         }).filter(s => s.questions.length > 0)
     }, [questions, campaignContext])
 
+    const sector = !campaignContext && specificSector(profile.business_sector)
     const draftKey = useMemo(
-        () => `bizdive_diagnosis_draft:${userId || profile.email || 'guest'}:${campaignContext?.assignmentId || projectId || 'individual'}:${round}`,
-        [campaignContext?.assignmentId, profile.email, projectId, round, userId]
+        () => `bizdive_diagnosis_draft:${userId || profile.email || 'guest'}:${campaignContext?.assignmentId || projectId || 'individual'}:${round}${personalSource ? ':' + personalSource : ''}`,
+        [campaignContext?.assignmentId, profile.email, projectId, round, userId, personalSource]
     )
 
     useEffect(() => {
@@ -218,6 +223,7 @@ export default function DiagnosisForm({
             const preview = {
                 answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
                 scoringVersion: PERSONAL_SCORING_VERSION,
+                ...(sector ? { sectorVersion: 'sector-v1' } : {}),
                 userId, round, projectId, attempt, source,
             }
             sessionStorage.setItem('bizdive_report_preview', JSON.stringify(preview))
@@ -291,6 +297,8 @@ export default function DiagnosisForm({
                 <div className="max-w-3xl mx-auto px-4 py-4">
                     <p className="mb-3 text-left sm:text-center text-[13px] leading-relaxed text-[var(--bd-text)]" aria-live="polite">
                         {!campaignContext && <span className="block text-sm text-[var(--bd-ink)] mb-1">각 영역은 10문항입니다. 현재 해당하는 항목을 선택하면 한 항목당 10점씩 반영됩니다.</span>}
+                        {sector && <span className="block mb-1 text-[var(--bd-hover)]">{optionLabel(businessSectors, sector)} · 각 영역에 업종 문항 2개와 진단 분야 문항 1개가 포함됩니다.</span>}
+                        {!campaignContext && !sector && <span className="block mb-1">현재 기본 문항으로 진행합니다. <Link href={isGuest ? '/onboarding' : '/onboarding?from=dashboard'} className="font-bold underline">주요 업종 선택하기</Link></span>}
                         진행 내용이 현재 브라우저에 자동 저장됩니다.
                     </p>
                     <div className="flex items-center justify-between gap-2">

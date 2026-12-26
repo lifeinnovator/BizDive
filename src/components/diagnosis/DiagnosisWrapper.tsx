@@ -12,13 +12,15 @@ type Question = Database['public']['Tables']['questions']['Row'] | CampaignQuest
 
 interface DiagnosisWrapperProps {
     initialQuestions?: Question[]
+    personalSource?: string
     user?: { id: string } | null
     profile?: ProfileData | null
     isGuest?: boolean
     campaignContext?: CampaignDiagnosisContext | null
 }
 
-export default function DiagnosisWrapper({ initialQuestions, user, profile, isGuest, campaignContext }: DiagnosisWrapperProps) {
+export default function DiagnosisWrapper({ initialQuestions, personalSource, user, profile, isGuest, campaignContext }: DiagnosisWrapperProps) {
+    const [guestSource, setGuestSource] = useState<string>()
     const router = useRouter()
     const searchParams = useSearchParams()
     const round = parseInt(searchParams.get('round') || '1')
@@ -55,8 +57,9 @@ export default function DiagnosisWrapper({ initialQuestions, user, profile, isGu
 
             // Fetch Questions based on Guest Choice
             const fetchQuestions = async () => {
-                const { data } = await getGuestQuestions(guestData.stage, guestData.industry)
+                const { data, source } = await getGuestQuestions(guestData.stage, guestData.industry, guestData.business_sector)
                 if (data) {
+                    setGuestSource(source)
                     setQuestions(data)
                 } else {
                     alert('진단 문항을 불러오는데 실패했습니다.')
@@ -81,11 +84,13 @@ export default function DiagnosisWrapper({ initialQuestions, user, profile, isGu
     }
 
     if (!questions.length) {
-        return <div role="alert" className="mx-auto my-12 max-w-md break-keep rounded-[18px] border border-[var(--bd-edge)] bg-white p-6 text-center text-[var(--bd-ink)]">문항 데이터가 없습니다. 다시 시도해주세요.</div>
+        return <div role="alert" className="mx-auto my-12 max-w-md break-keep rounded-[18px] border border-[var(--bd-edge)] bg-white p-6 text-center text-[var(--bd-ink)]">문항 구성을 확인하지 못했습니다. 기업 정보를 확인한 뒤 다시 시도해 주세요.</div>
     }
 
     return (
         <DiagnosisForm
+            key={personalSource || guestSource || campaignContext?.assignmentId}
+            personalSource={personalSource || guestSource}
             questions={questions}
             userId={user?.id || 'guest'}
             profile={profile || guestProfile || {}}

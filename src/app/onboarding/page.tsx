@@ -250,7 +250,7 @@ export default function OnboardingPage() {
                         <fieldset className="min-w-0" disabled={!ready || loading}>
                             <legend className="text-sm font-bold">어떤 사업을 진단할까요? <span className="text-[var(--bd-action)]">*</span></legend>
                             <p className="mt-1 mb-3 text-sm leading-relaxed text-[var(--bd-text)]">
-                                선택한 분야에 따라 7D 진단 문항이 달라집니다. 예를 들어 학습 앱은 ‘소프트웨어·디지털 서비스’, 강의는 ‘교육·콘텐츠·지식 서비스’를 선택하세요.
+                                7D 문항은 업종과 진단 분야에 따라 달라집니다. 교육업이라도 학습 앱은 소프트웨어, 강의는 교육을 선택하세요. 기타·미정은 기본 문항으로 진행합니다.
                             </p>
                             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                                 {Object.entries(diagnosisFocus).map(([code, label]) => (

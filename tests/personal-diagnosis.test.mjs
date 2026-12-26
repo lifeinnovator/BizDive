@@ -46,6 +46,74 @@ function store() {
     }
     return { docs, db }
 }
+const {applySectorQuestions} = load('sector-questions')
+const {sectorItems} = load('sector-items')
+function basicSet(stage, industry) {
+    return questions.map((q,i) => ({
+        ...q, display_order:i%10+1, mapping_code:stage+'_'+industry,
+        category:i%10 >= 6 && i%10 <= 8 ? 'industry' : 'stage',
+    }))
+}
+
+test('128 sector combinations keep 49 items and provide 14 sector and seven focus questions', async () => {
+    const hashes = new Set()
+    for (const stage of ['P','E','V','M']) for (const industry of ['I','H','L','CT']) {
+        const original = basicSet(stage,industry)
+        const before = JSON.stringify(original)
+        for (const business_sector of Object.keys(sectorItems)) {
+            const criteria = {stage,industry,business_sector}
+            const rows = applySectorQuestions(original,criteria)
+            assert.equal(rows.length,70)
+            assert.equal(rows.filter(q => original.includes(q)).length,49)
+            assert.equal(rows.filter(q => q.caption?.startsWith('주요 업종')).length,14)
+            assert.equal(rows.filter(q => q.caption?.startsWith('진단 분야')).length,7)
+            assert.equal(new Set(rows.map(q => q.content)).size,70)
+            assert.equal(scorePersonal7D(rows,Object.fromEntries(rows.map(q=>[q.id,true]))).totalScore,100)
+            hashes.add(await questionFingerprint(rows))
+        }
+        for (const business_sector of ['other','undecided',undefined])
+            assert.equal(applySectorQuestions(original,{stage,industry,business_sector}),original)
+        assert.equal(JSON.stringify(original),before)
+    }
+    assert.equal(hashes.size,128)
+})
+
+test('mismatched or incomplete sector slots never mix base and sector questions', () => {
+    const base=basicSet('P','L')
+    const criteria={stage:'P',industry:'L',business_sector:'professional'}
+    for (const patch of [{mapping_code:'V_L'}, {display_order:8}, {category:'common'}, {dimension:'D2'}]) {
+        const rows=base.map((q,i)=>i===6?{...q,...patch}:q)
+        assert.deepEqual(applySectorQuestions(rows,criteria),[])
+    }
+    assert.deepEqual(applySectorQuestions(base,{...criteria,business_sector:'constructor'}),[])
+    assert.deepEqual(applySectorQuestions(base.slice(1),criteria),[])
+})
+
+test('member sector is server-owned, snapshot survives profile edit and replay, stale submission is rejected', async () => {
+    const {docs,db}=store()
+    const input=request()
+    const member={stage:input.stage,industry:input.industry,business_sector:'construction'}
+    input.registration.business_sector='agriculture'
+    docs.set('profiles/OwnerA',member)
+    const fetchQuestions=async criteria=>applySectorQuestions(basicSet(criteria.stage,criteria.industry),criteria)
+    const rows=await fetchQuestions(member)
+    input.source=await questionFingerprint(rows)
+    input.answers={[rows[6].id]:true}
+    const id=await savePersonal(db,user,input,fetchQuestions)
+    const record=docs.get('diagnosis_records/'+id)
+    assert.equal(record.diagnosis_sector,'construction')
+    assert.equal(record.sector_questions.length,21)
+    assert.equal(record.sector_questions[0].content,rows[6].content)
+    assert.equal(record.total_score,1.4)
+    assert.equal(comparableScores(record,{...record}),true)
+    assert.equal(comparableScores(record,{...record,diagnosis_sector:'agriculture'}),false)
+    assert.equal(comparableScores(record,{...record,sector_version:undefined}),false)
+    docs.set('profiles/OwnerA',{...member,business_sector:'trade'})
+    assert.equal(await savePersonal(db,user,input,fetchQuestions),id)
+    await assert.rejects(savePersonal(db,user,{...input,attempt:randomUUID()},fetchQuestions),/CHANGED/)
+    assert.equal(docs.size,2)
+})
+
 test('company age, sector and diagnosis focus stay independent, including legacy profiles', () => {
     const {businessAges, businessSectors, diagnosisFocus, companySummary, knownCode} = load('business-profile')
     assert.deepEqual(Object.keys(businessAges), ['P','E','V','M'])
@@ -60,14 +128,15 @@ test('company age, sector and diagnosis focus stay independent, including legacy
     assert.equal(companySummary({...legacy, business_sector:'education'}), '테스트 · 3년 초과 7년 이하 · 교육·콘텐츠·지식재산')
 })
 
-test('guest registration preserves only known sectors and never changes the diagnostic question selection', async () => {
+test('guest registration preserves known sectors and keeps the selected diagnostic focus', async () => {
     const {businessSectors} = load('business-profile')
     for (const sector of Object.keys(businessSectors)) {
         const {db, docs} = store()
         const input = request()
         input.registration.business_sector = sector
         const id = await savePersonal(db,user,input,async selection => {
-            assert.deepEqual(selection,{stage:'P',industry:'CT'})
+            const detailed = !['other','undecided'].includes(sector)
+            assert.deepEqual(selection,{stage:'P',industry:'CT', ...(detailed ? {business_sector:sector} : {})})
             return questions
         })
         assert.equal(docs.get('profiles/OwnerA').business_sector,sector)
