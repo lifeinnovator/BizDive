@@ -139,8 +139,7 @@ export default function OnboardingPage() {
                     timestamp: new Date().toISOString()
                 }))
 
-                router.refresh()
-                // Use hard reload to ensure server-side data is picked up correctly
+                // The full navigation loads the diagnosis with the guest profile just saved above.
                 window.location.href = '/diagnosis'
             }
         } catch {

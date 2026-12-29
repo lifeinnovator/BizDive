@@ -17,7 +17,7 @@ import { getGradeInfo } from '@/data/feedback'
 import { getPrescription } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
 import { PERSONAL_SCORING_VERSION, PERSONAL_DIMENSIONS } from '@/lib/scoring-utils'
-import { CheckCircle2, ArrowLeft, Loader2, Lock, Phone, X, User, Mail, Building2 } from 'lucide-react'
+import { CheckCircle2, ArrowLeft, Loader2, Lock, X, User, Mail, Building2 } from 'lucide-react'
 import {
     Dialog,
     DialogContent,
@@ -70,7 +70,6 @@ export default function ReportPreviewPage() {
     // Registration modal state (for guest users)
     const [showRegisterModal, setShowRegisterModal] = useState(false)
     const [regPassword, setRegPassword] = useState('')
-    const [regContact, setRegContact] = useState('')
     const [regName, setRegName] = useState('')
     const [regEmail, setRegEmail] = useState('')
     const [regCompany, setRegCompany] = useState('')
@@ -165,8 +164,8 @@ export default function ReportPreviewPage() {
             setRegError('비밀번호는 6자 이상이어야 합니다.')
             return
         }
-        if (!regContact || !regCompany.trim() || !regEmail.trim()) {
-            setRegError('회사명과 이메일, 연락처를 확인해 주세요.')
+        if (!regCompany.trim() || !regEmail.trim()) {
+            setRegError('기업명과 이메일을 확인해 주세요.')
             return
         }
         registering.current = true
@@ -240,7 +239,7 @@ export default function ReportPreviewPage() {
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">진단 결과 저장 및 회원가입</DialogTitle>
                         <DialogDescription className="text-xs font-normal text-slate-500">
-                            진단 결과를 저장하고 MY BizDive에서 관리하기 위해 정보를 확인해주세요.
+                            진단 결과를 MY BizDive에 저장하려면 기업명과 이메일을 확인하고 비밀번호를 설정해 주세요.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -302,19 +301,9 @@ export default function ReportPreviewPage() {
                                 </div>
                             </div>
 
-                            <div className="space-y-1">
-                                <label className="text-[11px] font-medium text-slate-500">연락처</label>
-                                <div className="relative">
-                                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                                    <Input
-                                        type="text"
-                                        placeholder="010-0000-0000"
-                                        className="pl-10 text-base font-medium"
-                                        value={regContact}
-                                        onChange={(e) => setRegContact(e.target.value)}
-                                    />
-                                </div>
-                            </div>
+                            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-indigo-700 underline underline-offset-4">
+                                개인정보처리방침 보기 (새 창)
+                            </Link>
                         </div>
 
                         {regError && (
@@ -506,13 +495,21 @@ export default function ReportPreviewPage() {
                             {!isMean && !assigned && !data.recordId && <p className="mb-4 text-amber-200">이 미리보기는 이전 배점입니다. 새로 저장하면 7개 영역의 평균으로 채점합니다. 이미 저장한 결과는 그대로 유지됩니다.</p>}
                             {data.saveError && <p role="alert" className="mb-4 text-amber-200">{data.saveError}</p>}
                             {data.login && <Link className="mb-4 block text-white underline" href="/login?next=%2Freport%2Fpreview">다시 로그인하기</Link>}
-                            <Button
-                                onClick={handleSaveClick}
-                                disabled={isSaving || regLoading}
-                                className="bg-white text-slate-900 hover:bg-slate-100 font-bold h-11 px-8 rounded-xl border-none shadow-lg text-sm"
-                            >
-                                {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
-                            </Button>
+                            <div className="flex flex-wrap items-center justify-center gap-3">
+                                {!isGuest && data.recordId && (
+                                    <Link prefetch={false} href={`/report/${encodeURIComponent(data.recordId)}`}
+                                        className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-sm font-bold text-slate-900 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                                        저장된 결과 바로 보기
+                                    </Link>
+                                )}
+                                <Button
+                                    onClick={handleSaveClick}
+                                    disabled={isSaving || regLoading}
+                                    className="bg-white text-slate-900 hover:bg-slate-100 font-bold h-11 px-5 rounded-xl border-none shadow-lg text-sm"
+                                >
+                                    {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>

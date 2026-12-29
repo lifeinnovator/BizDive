@@ -55,12 +55,12 @@ export default async function DashboardPage() {
 
                     </>
                     : history.hasUndated ? <><p>날짜가 확인되지 않은 진단이 있습니다.</p><a className={styles.primary} href="#history">진단 이력 보기</a></>
-                    : <><p>아직 저장된 진단이 없습니다.</p><Link className={styles.primary} href="/diagnosis">첫 진단 시작</Link><Link className={styles.secondary} href="/consultation/apply?from=dashboard">전문가 상담 신청</Link></>}
+                    : <p>아직 저장된 진단이 없습니다. 아래에서 첫 7D 기업진단을 시작하세요.</p>}
                 </div>
             </section>
             <section aria-labelledby="tasks-title" className={styles.tasks}><div className={styles.sectionHeading}><div><h2 id="tasks-title">기업진단 및 전문가 상담</h2></div></div>
                 <div className={styles.grid}>
-                    <Link href="/diagnosis"><strong>7D 기업진단</strong><span>기업의 현재 상황을 스스로 점검합니다.</span><b aria-hidden="true">→</b></Link>
+                    <Link href="/diagnosis"><strong>{!recordsRes.error && !history.items.length ? '첫 7D 기업진단 시작' : '7D 기업진단'}</strong><span>기업의 현재 상황을 스스로 점검합니다.</span><b aria-hidden="true">→</b></Link>
                     <Link href="/onboarding?from=dashboard"><strong>기업정보 관리</strong><span>기업의 기본 정보를 확인하고 수정합니다.</span><b aria-hidden="true">→</b></Link>
                     <Link href="/consultation/apply?from=dashboard"><strong>전문가 상담 신청</strong><span>사업계획서 검토나 창업 멘토링을 신청하세요.</span><b aria-hidden="true">→</b></Link>
                 </div>

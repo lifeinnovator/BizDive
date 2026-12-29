@@ -13,11 +13,11 @@ export default function PrivacyPolicy() {
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mb-4">
                     개인정보처리방침
                 </h1>
-                <p className="text-slate-500 text-sm mb-12">시행일자: 2026년 3월 4일</p>
+                <p className="text-slate-500 text-sm mb-12">최초 시행일 2026년 3월 4일</p>
 
                 <div className="prose prose-slate max-w-none text-slate-700 space-y-8">
                     <p className="font-medium">
-                        (주)큐브인스피레이션그룹(이하 "회사"라 함)은 정보통신망 이용촉진 및 정보보호 등에 관한 법률, 개인정보보호법, 통신비밀보호법, 전기통신사업법 등 정보통신서비스제공자가 준수하여야 할 관련 법령상의 개인정보보호 규정을 준수하며, 관련 법령에 의거한 개인정보처리방침을 정하여 이용자 권익 보호에 최선을 다하고 있습니다.
+                        (주)큐브인스피레이션그룹(이하 &quot;회사&quot;라 함)은 정보통신망 이용촉진 및 정보보호 등에 관한 법률, 개인정보보호법, 통신비밀보호법, 전기통신사업법 등 정보통신서비스제공자가 준수하여야 할 관련 법령상의 개인정보보호 규정을 준수하며, 관련 법령에 의거한 개인정보처리방침을 정하여 이용자 권익 보호에 최선을 다하고 있습니다.
                     </p>
 
                     <section>
@@ -34,7 +34,8 @@ export default function PrivacyPolicy() {
                     <section>
                         <h2 className="text-xl font-bold text-slate-900 mb-3">2. 수집하는 개인정보 항목</h2>
                         <ul className="list-disc pl-5 space-y-1">
-                            <li>필수항목: 이메일 주소, 비밀번호, 이름, 기업명, 직책, 연락처</li>
+                            <li>진단 후 이메일 회원가입 시 이메일 주소, 비밀번호와 기업명이 필요합니다. 이름과 직책은 선택 항목입니다. 이 과정에서 전화번호는 수집하지 않습니다.</li>
+                            <li>전문가 상담 신청 시 상담 접수와 담당자의 연락을 위해 기업명, 담당자 이름, 전화번호, 이메일 주소와 상담 분야를 수집합니다. 추가 문의 내용은 선택 항목입니다.</li>
                             <li>선택항목: 기업 상세 정보 (매출, 투자 단계 등 비즈니스 진단에 필요한 사업 데이터)</li>
                             <li>자동수집항목: IP 주소, 쿠키, 방문 일시, 서비스 이용 기록, 불량 이용 기록</li>
                         </ul>
