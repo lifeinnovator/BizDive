@@ -49,6 +49,7 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                 {section.questions.map((question) => {
                     const questionId = question.id;
                     const isChecked = answers[questionId] === true;
+                    const caption = question.caption && questionDisplay(question.caption);
 
                     if (question.rubrics?.length) {
                         return (
@@ -110,9 +111,9 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                                 </div>
                             </div>
                             <div className="min-w-0 flex-1">
-                                {question.caption && (
+                                {caption && (
                                     <p className="text-sm text-[var(--bd-hover)] font-semibold mb-1">
-                                        {question.caption}
+                                        {caption}
                                     </p>
                                 )}
                                 <span className="text-pretty text-[15px] sm:text-base font-medium leading-relaxed">

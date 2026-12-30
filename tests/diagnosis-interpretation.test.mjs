@@ -33,6 +33,14 @@ test('question labels remove only internal notes and paired emphasis without cha
     assert.equal(questionDisplay(text), text);
   }
 });
+test('captions are cleaned for display without changing the original question or its fingerprint', async () => {
+  const { questionFingerprint } = load('src/lib/question-fingerprint.ts');
+  const row = Object.freeze({ id: 'q', dimension: 'D7', caption: '성장 전략 (케빈쌤 강조)', content: '**영향력(Impact)**' });
+  assert.equal(questionDisplay(row.caption), '성장 전략');
+  assert.equal(questionDisplay(row.content), '영향력(Impact)');
+  assert.equal(await questionFingerprint([row]), await questionFingerprint([{ ...row, caption: '' }]));
+  assert.notEqual(await questionFingerprint([row]), await questionFingerprint([{ ...row, content: questionDisplay(row.content) }]));
+});
 const scores = (...values) => Object.fromEntries(values.map((value, index) => [`D${index + 1}`, value]));
 
 test('review prioritizes low areas and industry questions, excluding ESG only from actions', async () => {
