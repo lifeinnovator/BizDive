@@ -21,6 +21,18 @@ const feedback = load('src/data/feedback.ts');
 const data = load('src/data/roadmapData.ts');
 const engine = load('src/utils/roadmapEngine.ts');
 const core = load('src/utils/diagnosisInterpretation.ts');
+const { questionDisplay } = load('src/utils/questionDisplay.ts');
+
+test('question labels remove only internal notes and paired emphasis without changing the source', async () => {
+  const { questionFingerprint } = load('src/lib/question-fingerprint.ts');
+  const question = { id: 'q', dimension: 'D1', content: '고객 (케빈쌤 강조) 반응과 **영향력(Impact)**을 확인했다. (케빈쌤 강조)' };
+  const original = await questionFingerprint([question]);
+  assert.equal(questionDisplay(question.content), '고객 반응과 영향력(Impact)을 확인했다.');
+  assert.equal(await questionFingerprint([question]), original);
+  for (const text of ['고객을 만났다.', '고객(구매자)의 반응', '가격 * 수량', '문장 ** 미완성']) {
+    assert.equal(questionDisplay(text), text);
+  }
+});
 const scores = (...values) => Object.fromEntries(values.map((value, index) => [`D${index + 1}`, value]));
 
 test('16 classification combinations use the selected industry and stage without exposed code fallbacks', () => {
