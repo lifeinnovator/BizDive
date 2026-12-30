@@ -1,5 +1,5 @@
 import { questionDisplay } from '@/utils/questionDisplay'
-import { reviewQuestions, type ReviewQuestion } from '@/utils/diagnosisReview'
+import type { reviewQuestions } from '@/utils/diagnosisReview'
 
 type Review = ReturnType<typeof reviewQuestions>
 
