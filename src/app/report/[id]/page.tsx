@@ -110,11 +110,11 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         ])
 
         const memos: Memo[] = (memosRes.data ?? []).filter((memo: Memo) =>
-            (!Object.hasOwn(memo, 'visibility') || memo.visibility === 'company')
+            memo.visibility === 'company'
             && (memo.diagnosis_id == null || memo.diagnosis_id === '' || memo.diagnosis_id === id))
         const memoGroups = [
-            { title: '이 진단의 메모', items: memos.filter(memo => memo.visibility === 'company' && memo.diagnosis_id === id) },
-            { title: '기업 전체 메모', items: memos.filter(memo => memo.visibility !== 'company' || memo.diagnosis_id !== id) },
+            { title: '이 진단의 메모', items: memos.filter(memo => memo.diagnosis_id === id) },
+            { title: '기업 전체 메모', items: memos.filter(memo => memo.diagnosis_id !== id) },
         ].filter(group => group.items.length)
         const stored = record as unknown as SavedDiagnosis
         const prior = previousRes.data
@@ -451,8 +451,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
                                                 <MessageSquare className="w-8 h-8 text-slate-300" />
                                             </div>
-                                            <h4 className="text-slate-900 font-bold mb-1">작성된 메모가 없습니다</h4>
-                                            <p className="text-slate-500 text-sm">컨설턴트의 전문적인 멘토링이 진행되면 이곳에 기록됩니다.</p>
+                                            <h4 className="text-slate-900 font-bold">아직 공유된 멘토링 메모가 없습니다</h4>
                                         </div>
                                     )}
                                 </CardContent>

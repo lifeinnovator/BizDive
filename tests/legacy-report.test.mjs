@@ -65,9 +65,9 @@ test('report distinguishes its own memos from company notes and hides unrelated 
     const record = { ...legacy, created_at: '2026-06-09T00:00:00Z' }
     const rows = [
         { id: 'a', visibility: 'company', diagnosis_id: 'old', content: '진단 피드백', created_at: '2026-06-15T00:00:00Z' },
-        { id: 'b', content: '공통 메모', created_at: '2026-03-08T00:00:00Z' },
-        { id: 'c', diagnosis_id: 'other', content: '다른 진단 피드백' },
-        { id: 'd', diagnosis_id: null, content: '날짜 없는 메모', created_at: 'invalid' },
+        { id: 'b', visibility: 'company', content: '공통 메모', created_at: '2026-03-08T00:00:00Z' },
+        { id: 'c', visibility: 'company', diagnosis_id: 'other', content: '다른 진단 피드백' },
+        { id: 'd', visibility: 'company', diagnosis_id: null, content: '날짜 없는 메모', created_at: 'invalid' },
     ]
     const html = await report('owner', {}, record, null, rows)
     assert.match(html, /이 진단의 메모.*진단 피드백.*기업 전체 메모.*공통 메모/)
@@ -76,19 +76,21 @@ test('report distinguishes its own memos from company notes and hides unrelated 
     assert.match(html, /작성일 미기록/)
     assert.doesNotMatch(html, /다른 진단 피드백/)
     for (const memos of [[], [rows[2]]]) {
-        assert.match(await report('owner', {}, record, null, memos), /작성된 메모가 없습니다/)
+        assert.match(await report('owner', {}, record, null, memos), /아직 공유된 멘토링 메모가 없습니다/)
     }
 })
-test('only company visibility and legacy notes are shown, with scope restricted to the current report', async () => {
+test('only explicitly shared notes appear in the current report or company group', async () => {
     for (const diagnosis_id of [undefined, 'old', 'another']) {
         for (const visibility of [undefined, 'company', 'internal', 'unknown', null, '']) {
             const memo = { id: 'note', content: '검증용 메모', diagnosis_id }
             if (visibility !== undefined) memo.visibility = visibility
             const html = await report('owner', {}, legacy, null, [memo])
-            const visible = diagnosis_id !== 'another' && (visibility === undefined || visibility === 'company')
+            const visible = diagnosis_id !== 'another' && visibility === 'company'
+            assert.match(html, /멘토링 메모/)
+            assert.equal(html.includes('아직 공유된 멘토링 메모가 없습니다'), !visible)
             assert.equal(html.includes('검증용 메모'), visible)
-            assert.equal(html.includes('이 진단의 메모'), visible && visibility === 'company' && diagnosis_id === 'old')
-            assert.equal(html.includes('기업 전체 메모'), visible && (visibility === undefined || !diagnosis_id))
+            assert.equal(html.includes('이 진단의 메모'), visible && diagnosis_id === 'old')
+            assert.equal(html.includes('기업 전체 메모'), visible && !diagnosis_id)
         }
     }
 })
