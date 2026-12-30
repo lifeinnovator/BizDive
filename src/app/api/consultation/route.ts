@@ -57,6 +57,7 @@ export async function POST(request: Request) {
         const ref = adminDb.collection('consultations').doc()
         await ref.create({
             id: ref.id, user_id: user?.id ?? null, status: 'pending', created_at: FieldValue.serverTimestamp(),
+            privacy_consented_at: FieldValue.serverTimestamp(),
             company_name: data.companyName, contact_name: data.contactName,
             contact_phone: data.contactPhone, contact_email: email,
             message: data.message ?? '', topics: data.topics, purpose: data.purpose, source: data.source,

@@ -16,6 +16,7 @@ function load(path, dependencies = {}) {
 }
 
 const input = {
+    privacyConsent: true,
     companyName: '시험 기업', contactName: '담당자', contactPhone: '010-0000-0000',
     contactEmail: 'test@example.invalid', topics: ['marketing'], purpose: 'sales', source: 'landing',
 }
@@ -65,6 +66,7 @@ test('guest and member requests persist the server identity and source before no
         assert.equal(records[0].source, 'landing')
         assert.equal(records[0].purpose, 'sales')
         assert.equal(records[0].created_at, 'timestamp')
+        assert.equal(records[0].privacy_consented_at, 'timestamp')
         assert.equal(mails.length, 1)
     }
 })
@@ -77,6 +79,16 @@ test('invalid fields, client identity, and expired sessions cannot create a reco
     }
     assert.equal(records.length, 0)
     assert.equal((await api({ error: Error('expired') }).submit())[0], 401)
+})
+test('consent is mandatory and the server alone sets the timestamp', async () => {
+    const { submit, records, mails } = api()
+    for (const privacyConsent of [undefined, false, null, 'true', 1]) {
+        assert.equal((await submit({ ...input, privacyConsent }))[0], 400)
+    }
+    assert.equal((await submit({ ...input, privacy_consented_at: 'forged' }))[0], 400)
+    assert.equal(records.length, 0)
+    assert.equal(mails.length, 0)
+    assert.equal((await submit())[0], 201)
 })
 test('repeat requests are limited by either email or address', async () => {
     const { submit, records } = api()

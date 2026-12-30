@@ -21,7 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { consultationForm as formSchema, TOPICS } from '@/lib/consultation'
+import { consultationForm as formSchema, CONSULTATION_PRIVACY_NOTICE, TOPICS } from '@/lib/consultation'
 
 export default function ConsultationApplyPage() {
     return <React.Suspense fallback={<p role="status">상담 신청서를 준비하고 있습니다.</p>}><Application /></React.Suspense>
@@ -49,6 +49,7 @@ function Application() {
             contactEmail: '',
             topics: preset ? [preset.topic] : [],
             message: preset?.message ?? '',
+            privacyConsent: false,
         },
     })
 
@@ -249,10 +250,32 @@ function Application() {
                                     />
                                 </div>
 
+                                <FormField
+                                    control={form.control}
+                                    name="privacyConsent"
+                                    render={({ field }) => (
+                                        <FormItem className="border-t pt-4">
+                                            <div className="flex items-start gap-3">
+                                                <FormControl>
+                                                    <Checkbox
+                                                        checked={field.value}
+                                                        onCheckedChange={value => field.onChange(value === true)}
+                                                        disabled={isSubmitting}
+                                                        aria-required="true"
+                                                    />
+                                                </FormControl>
+                                                <FormLabel className="cursor-pointer whitespace-pre-line break-keep text-sm leading-6 text-slate-700">
+                                                    {CONSULTATION_PRIVACY_NOTICE}
+                                                </FormLabel>
+                                            </div>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                                 <Button
                                     type="submit"
                                     className="w-full h-14 text-lg font-bold bg-indigo-900 hover:bg-indigo-800 text-white rounded-xl shadow-md transition-all mt-4"
-                                    disabled={isSubmitting}
+                                    disabled={isSubmitting || !form.watch('privacyConsent')}
                                 >
                                     {isSubmitting ? '신청 처리 중...' : '전문가 매칭 신청하기'}
                                 </Button>

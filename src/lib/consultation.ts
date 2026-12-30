@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+export const CONSULTATION_PRIVACY_NOTICE = `[필수] 상담 신청을 위한 개인정보 수집·이용 동의
+- 수집 항목: 기업명, 이름, 직급, 이메일, 연락처, 상담 내용
+- 이용 목적: 상담 신청 확인, 상담 일정 안내와 진행
+- 보유 기간: 상담 종료 후 {보유 기간 미정}
+- 동의를 거부할 수 있으며, 거부하면 상담 신청을 할 수 없습니다.`
+
 export const TOPICS = [
     { id: 'business_strategy', label: '비즈니스 모델 및 전략' },
     { id: 'funding', label: '투자 유치 및 자금 조달' },
@@ -18,6 +24,7 @@ export const consultationForm = z.strictObject({
     topics: z.array(z.enum(TOPICS.map(topic => topic.id))).min(1, '관심 분야를 선택해 주세요.').max(TOPICS.length)
         .refine(values => new Set(values).size === values.length),
     message: z.string().trim().max(3000).optional(),
+    privacyConsent: z.boolean().refine(value => value === true, '개인정보 수집·이용에 동의해 주세요.'),
 })
 
 export const consultationRequest = consultationForm.extend({
