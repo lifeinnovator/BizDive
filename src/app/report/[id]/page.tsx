@@ -25,6 +25,7 @@ interface ReportPageProps {
 type Memo = {
     id: string
     diagnosis_id?: string | null
+    visibility?: string | null
     content?: string
     created_at?: string
     profiles?: { user_name?: string; user_title?: string }
@@ -108,10 +109,12 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
         ])
 
-        const memos: Memo[] = memosRes.data ?? []
+        const memos: Memo[] = (memosRes.data ?? []).filter((memo: Memo) =>
+            (!Object.hasOwn(memo, 'visibility') || memo.visibility === 'company')
+            && (memo.diagnosis_id == null || memo.diagnosis_id === '' || memo.diagnosis_id === id))
         const memoGroups = [
-            { title: '이 진단의 메모', items: memos.filter(memo => memo.diagnosis_id === id) },
-            { title: '기업 전체 메모', items: memos.filter(memo => memo.diagnosis_id == null || memo.diagnosis_id === '') },
+            { title: '이 진단의 메모', items: memos.filter(memo => memo.visibility === 'company' && memo.diagnosis_id === id) },
+            { title: '기업 전체 메모', items: memos.filter(memo => memo.visibility !== 'company' || memo.diagnosis_id !== id) },
         ].filter(group => group.items.length)
         const stored = record as unknown as SavedDiagnosis
         const prior = previousRes.data

@@ -64,7 +64,7 @@ async function report(uid, profiles = {}, record = legacy, profileError = null, 
 test('report distinguishes its own memos from company notes and hides unrelated notes', async () => {
     const record = { ...legacy, created_at: '2026-06-09T00:00:00Z' }
     const rows = [
-        { id: 'a', diagnosis_id: 'old', content: '진단 피드백', created_at: '2026-06-15T00:00:00Z' },
+        { id: 'a', visibility: 'company', diagnosis_id: 'old', content: '진단 피드백', created_at: '2026-06-15T00:00:00Z' },
         { id: 'b', content: '공통 메모', created_at: '2026-03-08T00:00:00Z' },
         { id: 'c', diagnosis_id: 'other', content: '다른 진단 피드백' },
         { id: 'd', diagnosis_id: null, content: '날짜 없는 메모', created_at: 'invalid' },
@@ -77,6 +77,19 @@ test('report distinguishes its own memos from company notes and hides unrelated 
     assert.doesNotMatch(html, /다른 진단 피드백/)
     for (const memos of [[], [rows[2]]]) {
         assert.match(await report('owner', {}, record, null, memos), /작성된 메모가 없습니다/)
+    }
+})
+test('only company visibility and legacy notes are shown, with scope restricted to the current report', async () => {
+    for (const diagnosis_id of [undefined, 'old', 'another']) {
+        for (const visibility of [undefined, 'company', 'internal', 'unknown', null, '']) {
+            const memo = { id: 'note', content: '검증용 메모', diagnosis_id }
+            if (visibility !== undefined) memo.visibility = visibility
+            const html = await report('owner', {}, legacy, null, [memo])
+            const visible = diagnosis_id !== 'another' && (visibility === undefined || visibility === 'company')
+            assert.equal(html.includes('검증용 메모'), visible)
+            assert.equal(html.includes('이 진단의 메모'), visible && visibility === 'company' && diagnosis_id === 'old')
+            assert.equal(html.includes('기업 전체 메모'), visible && (visibility === undefined || !diagnosis_id))
+        }
     }
 })
 test('legacy owner can read the original score without a profile, date or complete dimensions', async () => {
