@@ -512,6 +512,13 @@ export default function ReportPreviewPage() {
                             >
                                 {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
                             </Button>
+                            {isGuest && <>
+                                <Link href="/consultation/apply?from=report" prefetch={false}
+                                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/60 px-5 text-sm font-bold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:ml-3">
+                                    전문가 상담 신청
+                                </Link>
+                                <p className="mt-4 text-sm text-slate-300">진단 결과는 자동으로 첨부되지 않습니다.</p>
+                            </>}
                         </div>
                     </div>
                 </div>
