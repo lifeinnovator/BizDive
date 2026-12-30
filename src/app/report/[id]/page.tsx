@@ -107,8 +107,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         }
 
         const sectorLabel = optionLabel(businessSectors, stored.diagnosis_sector)
-        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '미설정'
-        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '미설정'
+        const missingClassification = basis === '저장 당시 기준' ? '기록 없음(이전 기준)' : '미설정'
+        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || missingClassification
+        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || missingClassification
 
         return (
             <div className="min-h-screen bg-gray-50 pb-12 print:bg-white print:pb-0">
@@ -171,7 +172,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         {savedGrade(stored)}
                                     </h2>
                                     <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : '저장 당시 총점과 등급을 유지합니다. 아래 해석과 방사형 그래프에는 영역별 100점 환산 점수를 사용합니다.'}
+                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.'
+                                            : basis === '기관 배점' ? '이 총점은 기관이 정한 배점으로 계산했습니다. 영역 점수의 단순 평균과 다를 수 있습니다.'
+                                            : '이 총점은 이전 채점 방식으로 저장한 점수입니다. 단계별 가중치에 따라 아래 영역 점수의 단순 평균과 다를 수 있습니다.'}
                                     </p>
                                 </div>
                                 <div className="mt-6 md:mt-0 text-right">

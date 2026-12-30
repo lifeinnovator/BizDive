@@ -65,6 +65,8 @@ test('legacy owner can read the original score without a profile, date or comple
     assert.match(html, /61\.2/)
     assert.match(html, /72/)
     assert.match(html, /날짜 미상/)
+    assert.match(html, /기록 없음\(이전 기준\)/)
+    assert.match(html, /단순 평균과 다를 수 있습니다/)
     assert.doesNotMatch(html, /NaN|undefined/)
     await assert.rejects(report('owner', {}, legacy, Error('offline')), /profile_not_found/)
 })
