@@ -24,11 +24,11 @@ export default function AboutService() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">경영진단 &amp; 창업멘토링</h2>
+                        <h2 className="text-xl font-bold text-slate-900 mb-3">AI 경영컨설팅 &amp; 창업멘토링</h2>
                         <p>비즈다이브는 기업 대표와 예비창업자가 사업의 현황을 살펴보고, 지금 가장 먼저 할 일을 정하도록 돕습니다.</p>
                         <ul className="list-disc pl-5 mt-2 space-y-2">
                             <li>7D 기업경영진단으로 우리 기업의 강점과 보완할 영역을 확인합니다.</li>
-                            <li>영업, 사업계획서 검토, 창업 아이디어 검증 등 필요한 주제로 전문가 상담을 신청합니다.</li>
+                            <li>영업, 사업계획서 검토, 창업 아이디어 검증 등 필요한 주제로 전문가 상담을 신청합니다. AI 상담은 베타 준비 중입니다.</li>
                             <li>MY BizDive에서 저장한 진단 리포트를 다시 확인하고 기업정보를 관리합니다.</li>
                             <li>지원기관은 별도 관리 화면에서 참여기업의 진단과 멘토링을 관리합니다.</li>
                         </ul>

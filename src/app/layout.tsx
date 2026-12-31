@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-const serviceTitle = "BizDive(비즈다이브) | 경영진단 & 창업멘토링"
-const serviceDescription = "비즈다이브는 기업 대표와 예비창업자를 위한 경영진단 & 창업멘토링 서비스입니다. 무료 7D 기업경영진단으로 강점과 보완할 점을 확인하고, 사업에 필요한 상담을 선택하세요."
+const serviceTitle = "BizDive(비즈다이브) | AI 경영컨설팅 & 창업멘토링"
+const serviceDescription = "비즈다이브는 기업 대표와 예비창업자를 위한 AI 경영컨설팅 & 창업멘토링 서비스입니다. 무료 7D 기업경영진단으로 강점과 보완할 점을 확인하고, 사업에 필요한 상담을 선택하세요."
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s | BizDive"
   },
   description: serviceDescription,
-  keywords: ["비즈다이브", "BizDive", "경영컨설팅", "창업멘토링", "7D 기업경영진단", "사업계획서 검토"],
+  keywords: ["비즈다이브", "BizDive", "AI 경영컨설팅", "창업멘토링", "7D 기업경영진단", "사업계획서 검토"],
   icons: {
     icon: [
       { url: '/favicon.png?v=2' },
