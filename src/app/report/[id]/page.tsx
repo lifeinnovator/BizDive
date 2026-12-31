@@ -25,6 +25,24 @@ interface ReportPageProps {
     params: Promise<{ id: string }>
 }
 
+type Memo = {
+    id: string
+    diagnosis_id?: string | null
+    visibility?: string | null
+    content?: string
+    created_at?: string
+    profiles?: { user_name?: string; user_title?: string }
+}
+
+function memoDate(createdAt: string | undefined, diagnosisDate: Date | null) {
+    const date = new Date(createdAt || '')
+    if (!Number.isFinite(date.getTime())) return '작성일 미기록'
+    const label = date.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' })
+    if (!diagnosisDate || !Number.isFinite(diagnosisDate.getTime())) return label
+    const difference = date.getTime() - diagnosisDate.getTime()
+    return label + (difference < 0 ? ' · 이 진단 이전에 작성' : difference > 0 ? ' · 이 진단 이후에 작성' : ' · 진단과 같은 시각에 작성')
+}
+
 export default async function DynamicReportPage({ params }: ReportPageProps) {
     try {
         const { id } = await params
@@ -94,6 +112,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
         ])
 
+        const memos: Memo[] = (memosRes.data ?? []).filter((memo: Memo) =>
+            memo.visibility === 'company'
+            && (memo.diagnosis_id == null || memo.diagnosis_id === '' || memo.diagnosis_id === id))
+        const memoGroups = [
+            { title: '이 진단의 메모', items: memos.filter(memo => memo.diagnosis_id === id) },
+            { title: '기업 전체 메모', items: memos.filter(memo => memo.diagnosis_id !== id) },
+        ].filter(group => group.items.length)
         const stored = record as unknown as SavedDiagnosis
         const prior = previousRes.data
         const previousRecord = comparableScores(stored, prior as unknown as SavedDiagnosis | null) ? prior : null
@@ -405,9 +430,11 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
-                                    {memosRes.data && memosRes.data.length > 0 ? (
-                                        <div className="divide-y divide-gray-100">
-                                            {memosRes.data.map((memo: { id: string; content?: string; created_at?: string; profiles?: { user_name?: string; user_title?: string } }) => (
+                                    {memosRes.error ? <p role="alert" className="p-6">메모를 불러오지 못했습니다. 다시 확인해 주세요.</p>
+                                        : memoGroups.length > 0 ? memoGroups.map(group => (
+                                        <section key={group.title} className="divide-y divide-gray-100">
+                                            <h3 className="px-6 pt-6 font-bold text-slate-900">{group.title}</h3>
+                                            {group.items.map(memo => (
                                                 <div key={memo.id} className="p-6 hover:bg-slate-50/50 transition-colors">
                                                     <div className="flex justify-between items-start mb-4">
                                                         <div className="flex items-center gap-3">
@@ -420,7 +447,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                             </div>
                                                         </div>
                                                         <span className="text-[12px] text-slate-600 font-medium">
-                                                            {memo.created_at ? new Date(memo.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'}
+                                                            {memoDate(memo.created_at, date)}
                                                         </span>
                                                     </div>
                                                     <div className="bg-white border border-slate-200 rounded-xl p-5 text-[14px] text-slate-700 leading-relaxed shadow-sm">
@@ -430,14 +457,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                     </div>
                                                 </div>
                                             ))}
-                                        </div>
-                                    ) : (
+                                        </section>
+                                    )) : (
                                         <div className="py-20 text-center">
                                             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
                                                 <MessageSquare className="w-8 h-8 text-slate-300" />
                                             </div>
-                                            <h4 className="text-slate-900 font-bold mb-1">작성된 메모가 없습니다</h4>
-                                            <p className="text-slate-500 text-sm">컨설턴트의 전문적인 멘토링이 진행되면 이곳에 기록됩니다.</p>
+                                            <h4 className="text-slate-900 font-bold">아직 공유된 멘토링 메모가 없습니다</h4>
                                         </div>
                                     )}
                                 </CardContent>

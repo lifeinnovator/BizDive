@@ -23,7 +23,7 @@ function load(file, dependencies = {}) {
 const scoring = load('src/lib/scoring-utils.ts')
 
 const legacy = Object.freeze({ id: 'old', user_id: 'owner', total_score: 61.2, dimension_scores: { D1: 72 } })
-async function report(uid, profiles = {}, record = legacy, profileError = null) {
+async function report(uid, profiles = {}, record = legacy, profileError = null, memos = []) {
     const client = {
         auth: { getUser: () => ({ data: { user: uid ? { id: uid } : null } }) },
         from(table) {
@@ -32,7 +32,8 @@ async function report(uid, profiles = {}, record = legacy, profileError = null) 
                     maybeSingle: () => ({ data: profiles[id] ?? null, error: profileError }),
                     single: () => ({ data: profiles[id] ?? null }),
                 }
-                if (table === 'mentoring_memos') return { order: () => ({ data: [] }) }
+                if (table === 'mentoring_memos') return { order: () => ({ data: memos }) }
+                if (key === 'user_id') return { lt: () => ({ order: () => ({ limit: () => ({ maybeSingle: () => ({ data: null }) }) }) }) }
                 assert.equal(table, 'diagnosis_records')
                 assert.equal(key, 'id', 'undated records must skip comparison')
                 assert.equal(id, 'old')
@@ -65,6 +66,39 @@ async function report(uid, profiles = {}, record = legacy, profileError = null) 
     })
     return renderToStaticMarkup(await page.default({ params: Promise.resolve({ id: 'old' }) }))
 }
+test('report distinguishes its own memos from company notes and hides unrelated notes', async () => {
+    const record = { ...legacy, created_at: '2026-06-09T00:00:00Z' }
+    const rows = [
+        { id: 'a', visibility: 'company', diagnosis_id: 'old', content: '진단 피드백', created_at: '2026-06-15T00:00:00Z' },
+        { id: 'b', visibility: 'company', content: '공통 메모', created_at: '2026-03-08T00:00:00Z' },
+        { id: 'c', visibility: 'company', diagnosis_id: 'other', content: '다른 진단 피드백' },
+        { id: 'd', visibility: 'company', diagnosis_id: null, content: '날짜 없는 메모', created_at: 'invalid' },
+    ]
+    const html = await report('owner', {}, record, null, rows)
+    assert.match(html, /이 진단의 메모.*진단 피드백.*기업 전체 메모.*공통 메모/)
+    assert.match(html, /이 진단 이전에 작성/)
+    assert.match(html, /이 진단 이후에 작성/)
+    assert.match(html, /작성일 미기록/)
+    assert.doesNotMatch(html, /다른 진단 피드백/)
+    for (const memos of [[], [rows[2]]]) {
+        assert.match(await report('owner', {}, record, null, memos), /아직 공유된 멘토링 메모가 없습니다/)
+    }
+})
+test('only explicitly shared notes appear in the current report or company group', async () => {
+    for (const diagnosis_id of [undefined, 'old', 'another']) {
+        for (const visibility of [undefined, 'company', 'internal', 'unknown', null, '']) {
+            const memo = { id: 'note', content: '검증용 메모', diagnosis_id }
+            if (visibility !== undefined) memo.visibility = visibility
+            const html = await report('owner', {}, legacy, null, [memo])
+            const visible = diagnosis_id !== 'another' && visibility === 'company'
+            assert.match(html, /멘토링 메모/)
+            assert.equal(html.includes('아직 공유된 멘토링 메모가 없습니다'), !visible)
+            assert.equal(html.includes('검증용 메모'), visible)
+            assert.equal(html.includes('이 진단의 메모'), visible && diagnosis_id === 'old')
+            assert.equal(html.includes('기업 전체 메모'), visible && !diagnosis_id)
+        }
+    }
+})
 test('legacy owner can read the original score without a profile, date or complete dimensions', async () => {
     const html = await report('owner')
     assert.match(html, /61\.2/)
