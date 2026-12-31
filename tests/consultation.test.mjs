@@ -70,7 +70,7 @@ test('guest and member requests persist the server identity and source before no
         assert.equal(mails.length, 1)
     }
 })
-test('invalid fields, client identity, and expired sessions cannot create a record', async () => {
+test('invalid fields and client identity cannot create a record', async () => {
     const { submit, records } = api()
     for (const patch of [{ companyName: '' }, { contactName: undefined }, { contactPhone: 'not a phone' },
         { contactEmail: 'invalid' }, { topics: [] }, { message: 'a'.repeat(3001) }, { user_id: 'forged' },
@@ -78,7 +78,16 @@ test('invalid fields, client identity, and expired sessions cannot create a reco
         assert.equal((await submit({ ...input, ...patch }))[0], 400)
     }
     assert.equal(records.length, 0)
-    assert.equal((await api({ error: Error('expired') }).submit())[0], 401)
+})
+test('a failed session cookie check saves a guest request and notifies once', async () => {
+    for (const user of [null, { id: 'unverified' }]) {
+        const { submit, records, mails } = api({ user, error: Error('expired') })
+        assert.deepEqual(await submit(), [201, { saved: true, notified: true }])
+        assert.equal(records.length, 1)
+        assert.equal(records[0].user_id, null)
+        assert.equal(records[0].privacy_consented_at, 'timestamp')
+        assert.equal(mails.length, 1)
+    }
 })
 test('consent is mandatory and the server alone sets the timestamp', async () => {
     const { submit, records, mails } = api()

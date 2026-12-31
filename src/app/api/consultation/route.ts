@@ -50,13 +50,13 @@ export async function POST(request: Request) {
     let keys: string[] | null = null
     try {
         const client = await createClient()
-        const { data: { user }, error } = await client.auth.getUser()
-        if (error) return Response.json({ error: '로그인 상태를 다시 확인해 주세요.' }, { status: 401 })
+        const { data: session, error } = await client.auth.getUser()
+        const userId = error ? null : session.user?.id ?? null
         keys = reserve(email, address)
         if (!keys) return Response.json({ error: '잠시 후 다시 시도해 주세요.' }, { status: 429 })
         const ref = adminDb.collection('consultations').doc()
         await ref.create({
-            id: ref.id, user_id: user?.id ?? null, status: 'pending', created_at: FieldValue.serverTimestamp(),
+            id: ref.id, user_id: userId, status: 'pending', created_at: FieldValue.serverTimestamp(),
             privacy_consented_at: FieldValue.serverTimestamp(),
             company_name: data.companyName, contact_name: data.contactName,
             contact_phone: data.contactPhone, contact_email: email,
