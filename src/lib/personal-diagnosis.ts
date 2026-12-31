@@ -5,8 +5,9 @@ import { questionFingerprint } from './question-fingerprint'
 import { businessSectors, knownCode, specificSector } from './business-profile'
 
 type Member = { id: string, email?: string }
-type BasicQuestion = { id: string, content: string, dimension: string }
+type BasicQuestion = { id: string, content: string, dimension: string, category: string }
 export type Submission = {
+    scoringVersion: string
     attempt: string
     expectedUid: string
     stage: string
@@ -39,6 +40,7 @@ export async function savePersonal(db: Firestore, user: Member | null, input: Su
             if (saved.get('user_id') !== user.id || saved.get('submission_hash') !== fingerprint) throw Error('CONFLICT')
             return record.id
         }
+        if (input.scoringVersion !== PERSONAL_SCORING_VERSION) throw Error('CHANGED')
         const owner = await tx.get(profile)
         if (owner.exists) {
             if (owner.get('stage') !== stage || owner.get('industry') !== industry) throw Error('CHANGED')
@@ -76,6 +78,7 @@ export async function savePersonal(db: Firestore, user: Member | null, input: Su
                     .map(({id, dimension, content}) => ({id, dimension, content})),
             } : {}),
             scoring_version: PERSONAL_SCORING_VERSION,
+            esg_count: result.esgCount,
             total_score: total, dimension_scores: scores, stage_result: getGrade(total),
             submission_hash: fingerprint, source_hash: source, created_at: FieldValue.serverTimestamp(),
         })

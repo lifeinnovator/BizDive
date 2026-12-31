@@ -99,6 +99,20 @@ test('only explicitly shared notes appear in the current report or company group
         }
     }
 })
+test('only current personal reports show the separate ESG count and nine-item totals', async () => {
+    const record = {
+        ...legacy, scoring_version: scoring.PERSONAL_SCORING_VERSION, esg_count: 7, total_score: 0,
+        dimension_scores: Object.fromEntries(scoring.PERSONAL_DIMENSIONS.map(key => [key, 0])),
+        stage_result: 'D',
+    }
+    const html = await report('owner', {}, record)
+    assert.match(html, /지속가능경영 점검 7\/7/)
+    assert.match(html, /9개 중 0개 선택/)
+    for (const patch of [{ scoring_version: 'personal-7d-mean-v1' }, { campaign_id: 'assigned' }]) {
+        const old = await report('owner', {}, { ...record, ...patch })
+        assert.doesNotMatch(old, /지속가능경영 점검|9개 중/)
+    }
+})
 test('legacy owner can read the original score without a profile, date or complete dimensions', async () => {
     const html = await report('owner')
     assert.match(html, /61\.2/)

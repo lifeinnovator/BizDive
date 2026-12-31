@@ -184,7 +184,7 @@ export default function DiagnosisForm({
             return
         }
         const { totalScore, sectionScores, sectionMaxScores } = calculation
-        if (!campaignContext && totalScore === 0) {
+        if (!campaignContext && !Object.values(answers).includes(true)) {
             alert('최소 1개 이상의 문항에 응답해주세요.')
             return
         }
@@ -222,6 +222,7 @@ export default function DiagnosisForm({
             sessionStorage.setItem(attemptKey, attempt)
             const preview = {
                 answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
+                esgCount: 'esgCount' in calculation ? calculation.esgCount : undefined,
                 questions: questions.map(q => ({
                     id: q.id, dimension: q.dimension, content: q.content,
                     category: 'category' in q ? q.category : '',
@@ -233,6 +234,7 @@ export default function DiagnosisForm({
             sessionStorage.setItem('bizdive_report_preview', JSON.stringify(preview))
             if (!isGuest) {
                 const result = await submitPersonal({
+                    scoringVersion: PERSONAL_SCORING_VERSION,
                     expectedUid: userId, round, answers, attempt, source,
                     stage: profile.stage || '', industry: profile.industry || '',
                 }).catch(() => null)
@@ -300,7 +302,7 @@ export default function DiagnosisForm({
             <div className="bg-white border-b border-[var(--bd-edge)]">
                 <div className="max-w-3xl mx-auto px-4 py-4">
                     <p className="mb-3 text-left sm:text-center text-[13px] leading-relaxed text-[var(--bd-text)]" aria-live="polite">
-                        {!campaignContext && <span className="block text-sm text-[var(--bd-ink)] mb-1">각 영역은 10문항입니다. 현재 해당하는 항목을 선택하면 한 항목당 10점씩 반영됩니다.</span>}
+                        {!campaignContext && <span className="block text-sm text-[var(--bd-ink)] mb-1">영역마다 윤리·지속가능경영 문항 1개를 제외한 9문항으로 점수를 계산합니다.</span>}
                         {sector && <span className="block mb-1 text-[var(--bd-hover)]">{optionLabel(businessSectors, sector)} · 각 영역에 업종 문항 2개와 진단 분야 문항 1개가 포함됩니다.</span>}
                         {!campaignContext && !sector && <span className="block mb-1">현재 기본 문항으로 진행합니다. <Link href={isGuest ? '/onboarding' : '/onboarding?from=dashboard'} className="font-bold underline">주요 업종 선택하기</Link></span>}
                         진행 내용이 현재 브라우저에 자동 저장됩니다.
@@ -362,7 +364,7 @@ export default function DiagnosisForm({
                             ) : (
                                 <Button
                                     onClick={handleViewReport}
-                                    disabled={saving || !draftReady || Object.keys(answers).length === 0}
+                                    disabled={saving || !draftReady || (campaignContext ? Object.keys(answers).length === 0 : !Object.values(answers).includes(true))}
                                     className="h-auto min-h-12 whitespace-normal rounded-xl px-6 bg-[var(--bd-action)] text-white font-bold hover:bg-[var(--bd-hover)] shadow-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--bd-action)]"
                                 >
                                     <div className="flex items-center gap-2">

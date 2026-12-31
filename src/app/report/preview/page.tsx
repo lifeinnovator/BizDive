@@ -18,7 +18,7 @@ import { reviewQuestions, type ReviewQuestion } from '@/utils/diagnosisReview'
 import { getGradeInfo } from '@/data/feedback'
 import { getPrescription } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
-import { PERSONAL_SCORING_VERSION, PERSONAL_DIMENSIONS } from '@/lib/scoring-utils'
+import { PERSONAL_SCORING_VERSION, PERSONAL_DIMENSIONS, personalSelectionCount } from '@/lib/scoring-utils'
 import { CheckCircle2, ArrowLeft, Loader2, Lock, Phone, X, User, Mail, Building2 } from 'lucide-react'
 import {
     Dialog,
@@ -50,6 +50,7 @@ interface PreviewData {
     round: number
     projectId: string | null
     scoringVersion?: string
+    esgCount?: number
     sectorVersion?: string
     campaignId?: string
     templateVersionId?: string
@@ -111,6 +112,7 @@ export default function ReportPreviewPage() {
     const { totalScore, sectionScores, sectionMaxScores, profile, isGuest } = data
     const assigned = Boolean(data.campaignId || data.templateVersionId)
     const isMean = !assigned && data.scoringVersion === PERSONAL_SCORING_VERSION
+    const esgCount = data.esgCount
     const stageInfo = getGradeInfo(
         totalScore, 
         sectionScores, 
@@ -132,11 +134,12 @@ export default function ReportPreviewPage() {
         setIsSaving(true)
         try {
             if (!preview.recordId) {
-                if (!preview.attempt || !preview.source) {
-                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. MY BizDive에서 저장 내역을 확인해 주세요.' })
+                if (!preview.attempt || !preview.source || preview.scoringVersion !== PERSONAL_SCORING_VERSION) {
+                    updatePreview({ ...preview, saveError: '이전 버전의 미리보기입니다. 새 진단을 시작하거나 MY BizDive에서 저장 내역을 확인해 주세요.' })
                     return
                 }
                 const result = await submitPersonal({
+                    scoringVersion: preview.scoringVersion,
                     expectedUid: preview.userId, answers: preview.answers, round: preview.round,
                     attempt: preview.attempt, source: preview.source, registration: preview.registration,
                     stage: preview.profile.stage || '', industry: preview.profile.industry || '',
@@ -355,7 +358,7 @@ export default function ReportPreviewPage() {
                             <div>
                                 <div className="flex items-center gap-3 mb-2">
                                     <Badge variant="secondary" className="bg-white/20 text-white hover:bg-white/30 border-none text-xs">
-                                        {assigned ? '기관 배점' : isMean ? '7영역 평균' : '이전 배점'}
+                                        {assigned ? '기관 배점' : isMean ? '7영역 평균' : '저장 당시 기준'}
                                     </Badge>
                                     <Badge variant="outline" className="border-white/30 text-white hover:bg-white/10 text-xs">
                                         {profileStageLabel} | {sectorLabel && sectorLabel + ' | '}진단 분야 · {profileIndustryLabel}
@@ -365,7 +368,7 @@ export default function ReportPreviewPage() {
                                     {stageInfo.stageName}
                                 </h2>
                                 <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                    {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : stageInfo.shortDesc}
+                                    {isMean ? '각 영역은 9문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : stageInfo.shortDesc}
                                 </p>
                             </div>
                             <div className="mt-6 md:mt-0 text-right">
@@ -390,6 +393,8 @@ export default function ReportPreviewPage() {
                             </h3>
                             <p className="leading-relaxed text-[14px]">
                                 {stageInfo.diagnosis}
+                                    {isMean && esgCount != null && Number.isInteger(esgCount) && esgCount >= 0 && esgCount <= 7 &&
+                                        <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">지속가능경영 점검 {esgCount}/7 · 점수와 등급에 반영하지 않습니다.</span>}
                                     {isMean && <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">S 90점 이상 · A 80점대 · B 70점대 · C 60점대 · D 60점 미만</span>}
                             </p>
                         </div>
@@ -449,6 +454,7 @@ export default function ReportPreviewPage() {
                         <CardContent className="p-6 space-y-7">
                             {PERSONAL_DIMENSIONS.map((dim, idx) => {
                                 const score = sectionScores?.[dim]
+                                const count = isMean ? personalSelectionCount(score) : null
                                 if (!validScore(score)) return <p key={dim}>{DIMENSION_KR[dim]} · 점수 미확인</p>
                                 const maxScore = isMean ? 100 : sectionMaxScores?.[dim] || 100
                                 const rawScore = (score / 100) * maxScore
@@ -484,7 +490,7 @@ export default function ReportPreviewPage() {
                                             <div className="flex-shrink-0 mt-0.5 text-amber-500">
                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
                                             </div>
-                                            <p className="font-medium opacity-90">{isMean && Number.isInteger(score / 10) && <span className="block font-semibold mb-1">10개 중 {score / 10}개 선택</span>}{feedback}</p>
+                                            <p className="font-medium opacity-90">{count !== null && <span className="block font-semibold mb-1">9개 중 {count}개 선택</span>}{feedback}</p>
                                         </div>
                                     </div>
                                 )
@@ -502,7 +508,7 @@ export default function ReportPreviewPage() {
                             <p className="text-slate-300 text-sm mb-6 opacity-90 font-medium">
                                 {data.recordId ? '내 계정에 진단 결과가 저장되었습니다.' : isGuest ? '가입 후 내 계정에서 진단 결과를 다시 볼 수 있습니다.' : '아직 저장 완료를 확인하지 못했습니다.'}
                             </p>
-                            {!isMean && !assigned && !data.recordId && <p className="mb-4 text-amber-200">이 미리보기는 이전 배점입니다. 새로 저장하면 7개 영역의 평균으로 채점합니다. 이미 저장한 결과는 그대로 유지됩니다.</p>}
+                            {!isMean && !assigned && !data.recordId && <p className="mb-4 text-amber-200">이전 기준으로 계산한 미리보기입니다. 새 결과를 저장하려면 진단을 다시 진행해 주세요.</p>}
                             {data.saveError && <p role="alert" className="mb-4 text-amber-200">{data.saveError}</p>}
                             {data.login && <Link className="mb-4 block text-white underline" href="/login?next=%2Freport%2Fpreview">다시 로그인하기</Link>}
                             <Button
