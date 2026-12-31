@@ -6,7 +6,14 @@ import ts from 'typescript'
 const source = readFileSync('src/app/dashboard/history.ts', 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const exported = {}; new Function('exports', js)(exported)
-const { prepareHistory } = exported
+const { prepareHistory, historyBasisLabel } = exported
+
+test('only the seven-area average uses the current basis label', () => {
+  assert.equal(historyBasisLabel('7영역 평균'), '7영역 평균')
+  for (const basis of ['저장 당시 기준', '기관 배점', undefined]) {
+    assert.equal(historyBasisLabel(basis), '이전 기준')
+  }
+})
 
 test('latest uses recorded date and score without deriving a grade', () => {
   const history = prepareHistory([{ id:'a', total_score:0, created_at:'2026-01-01T00:00:00Z' }, { id:'b', total_score:61.2, created_at:'2026-02-01T00:00:00Z' }])

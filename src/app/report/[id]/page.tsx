@@ -13,6 +13,9 @@ import { History, ArrowLeft, CheckCircle2, MessageSquare, Target } from 'lucide-
 import ConsultantBanner from '@/components/report/ConsultantBanner'
 import Link from 'next/link'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
+import { DiagnosisReview } from '@/components/report/DiagnosisReview'
+import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
+import { verifiedReview } from '@/utils/diagnosisReview'
 import { comparableScores, savedGrade, scoreBasis, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
 import { getPrescription, generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
@@ -20,6 +23,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 interface ReportPageProps {
     params: Promise<{ id: string }>
+}
+
+type Memo = {
+    id: string
+    diagnosis_id?: string | null
+    visibility?: string | null
+    content?: string
+    created_at?: string
+    profiles?: { user_name?: string; user_title?: string }
+}
+
+function memoDate(createdAt: string | undefined, diagnosisDate: Date | null) {
+    const date = new Date(createdAt || '')
+    if (!Number.isFinite(date.getTime())) return '작성일 미기록'
+    const label = date.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' })
+    if (!diagnosisDate || !Number.isFinite(diagnosisDate.getTime())) return label
+    const difference = date.getTime() - diagnosisDate.getTime()
+    return label + (difference < 0 ? ' · 이 진단 이전에 작성' : difference > 0 ? ' · 이 진단 이후에 작성' : ' · 진단과 같은 시각에 작성')
 }
 
 export default async function DynamicReportPage({ params }: ReportPageProps) {
@@ -91,6 +112,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                 .order('created_at', { ascending: false })
         ])
 
+        const memos: Memo[] = (memosRes.data ?? []).filter((memo: Memo) =>
+            memo.visibility === 'company'
+            && (memo.diagnosis_id == null || memo.diagnosis_id === '' || memo.diagnosis_id === id))
+        const memoGroups = [
+            { title: '이 진단의 메모', items: memos.filter(memo => memo.diagnosis_id === id) },
+            { title: '기업 전체 메모', items: memos.filter(memo => memo.diagnosis_id !== id) },
+        ].filter(group => group.items.length)
         const stored = record as unknown as SavedDiagnosis
         const prior = previousRes.data
         const previousRecord = comparableScores(stored, prior as unknown as SavedDiagnosis | null) ? prior : null
@@ -99,6 +127,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const dimensionScores = (record.dimension_scores ?? {}) as Record<string, number>
         const totalScore = record.total_score
         const stageInfo = getGradeInfo(totalScore, dimensionScores, profile.stage, profile.industry)
+        // A changed question bank must never be presented as the original questionnaire.
+        const review = isMean && stored.source_hash && record.responses
+            ? await getDiagnosisQuestions({
+                stage: profile.stage, industry: profile.industry, business_sector: stored.diagnosis_sector,
+            }).then(questions => verifiedReview(questions, record.responses, dimensionScores, stored.source_hash!))
+                .catch(() => null)
+            : null
 
         const getProgressBarColor = (score: number) => {
             if (score >= 80) return 'bg-emerald-500'
@@ -107,8 +142,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         }
 
         const sectorLabel = optionLabel(businessSectors, stored.diagnosis_sector)
-        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '미설정'
-        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '미설정'
+        const missingClassification = basis === '저장 당시 기준' ? '기록 없음(이전 기준)' : '미설정'
+        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || missingClassification
+        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || missingClassification
 
         return (
             <div className="min-h-screen bg-gray-50 pb-12 print:bg-white print:pb-0">
@@ -171,7 +207,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         {savedGrade(stored)}
                                     </h2>
                                     <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : '저장 당시 총점과 등급을 유지합니다. 아래 해석과 방사형 그래프에는 영역별 100점 환산 점수를 사용합니다.'}
+                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.'
+                                            : basis === '기관 배점' ? '이 총점은 기관이 정한 배점으로 계산했습니다. 영역 점수의 단순 평균과 다를 수 있습니다.'
+                                            : '이 총점은 이전 채점 방식으로 저장한 점수입니다. 단계별 가중치에 따라 아래 영역 점수의 단순 평균과 다를 수 있습니다.'}
                                     </p>
                                 </div>
                                 <div className="mt-6 md:mt-0 text-right">
@@ -201,14 +239,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 </p>
                             </div>
 
-                            <div className="mb-6">
-                                <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                    다음 점검 제안
-                                </h3>
-                                <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
-                                    {stageInfo.suggestion}
-                                </p>
-                            </div>
+                            <DiagnosisReview
+                                review={review}
+                                fallback={stageInfo.suggestion}
+                                unavailable={basis === '저장 당시 기준'
+                                    ? '이 결과는 이전 기준으로 저장되어 문항별 확인을 제공하지 않습니다.'
+                                    : isMean && !review ? '저장 당시 문항을 확인할 수 없어 문항별 목록을 표시하지 않습니다.' : undefined}
+                            />
 
                             {stageInfo.terms && stageInfo.terms.length > 0 && (
                                 <>
@@ -393,9 +430,11 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
-                                    {memosRes.data && memosRes.data.length > 0 ? (
-                                        <div className="divide-y divide-gray-100">
-                                            {memosRes.data.map((memo: { id: string; content?: string; created_at?: string; profiles?: { user_name?: string; user_title?: string } }) => (
+                                    {memosRes.error ? <p role="alert" className="p-6">메모를 불러오지 못했습니다. 다시 확인해 주세요.</p>
+                                        : memoGroups.length > 0 ? memoGroups.map(group => (
+                                        <section key={group.title} className="divide-y divide-gray-100">
+                                            <h3 className="px-6 pt-6 font-bold text-slate-900">{group.title}</h3>
+                                            {group.items.map(memo => (
                                                 <div key={memo.id} className="p-6 hover:bg-slate-50/50 transition-colors">
                                                     <div className="flex justify-between items-start mb-4">
                                                         <div className="flex items-center gap-3">
@@ -408,7 +447,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                             </div>
                                                         </div>
                                                         <span className="text-[12px] text-slate-600 font-medium">
-                                                            {memo.created_at ? new Date(memo.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'}
+                                                            {memoDate(memo.created_at, date)}
                                                         </span>
                                                     </div>
                                                     <div className="bg-white border border-slate-200 rounded-xl p-5 text-[14px] text-slate-700 leading-relaxed shadow-sm">
@@ -418,14 +457,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                     </div>
                                                 </div>
                                             ))}
-                                        </div>
-                                    ) : (
+                                        </section>
+                                    )) : (
                                         <div className="py-20 text-center">
                                             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
                                                 <MessageSquare className="w-8 h-8 text-slate-300" />
                                             </div>
-                                            <h4 className="text-slate-900 font-bold mb-1">작성된 메모가 없습니다</h4>
-                                            <p className="text-slate-500 text-sm">컨설턴트의 전문적인 멘토링이 진행되면 이곳에 기록됩니다.</p>
+                                            <h4 className="text-slate-900 font-bold">아직 공유된 멘토링 메모가 없습니다</h4>
                                         </div>
                                     )}
                                 </CardContent>
