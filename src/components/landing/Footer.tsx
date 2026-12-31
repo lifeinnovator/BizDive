@@ -17,7 +17,7 @@ const Footer = () => {
                         />
                     </Link>
                     <p className="text-[14px] text-slate-500 font-medium leading-relaxed break-keep">
-                        <strong className="mb-1 block font-bold text-indigo-950">AI 경영컨설팅 &amp; 창업멘토링</strong>
+                        <strong className="mb-1 block font-bold text-indigo-950">경영진단 &amp; 창업멘토링</strong>
                         비즈니스의 고민을 깊이 들여다보고, 성장의 해답을 찾습니다.
                     </p>
                     <div className="flex flex-col gap-1 mt-2">

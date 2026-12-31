@@ -13,6 +13,9 @@ import { History, ArrowLeft, CheckCircle2, MessageSquare, Target } from 'lucide-
 import ConsultantBanner from '@/components/report/ConsultantBanner'
 import Link from 'next/link'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
+import { DiagnosisReview } from '@/components/report/DiagnosisReview'
+import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
+import { verifiedReview } from '@/utils/diagnosisReview'
 import { comparableScores, savedGrade, scoreBasis, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
 import { getPrescription, generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
@@ -99,6 +102,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const dimensionScores = (record.dimension_scores ?? {}) as Record<string, number>
         const totalScore = record.total_score
         const stageInfo = getGradeInfo(totalScore, dimensionScores, profile.stage, profile.industry)
+        // A changed question bank must never be presented as the original questionnaire.
+        const review = isMean && stored.source_hash && record.responses
+            ? await getDiagnosisQuestions({
+                stage: profile.stage, industry: profile.industry, business_sector: stored.diagnosis_sector,
+            }).then(questions => verifiedReview(questions, record.responses, dimensionScores, stored.source_hash!))
+                .catch(() => null)
+            : null
 
         const getProgressBarColor = (score: number) => {
             if (score >= 80) return 'bg-emerald-500'
@@ -204,14 +214,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 </p>
                             </div>
 
-                            <div className="mb-6">
-                                <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                    다음 점검 제안
-                                </h3>
-                                <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
-                                    {stageInfo.suggestion}
-                                </p>
-                            </div>
+                            <DiagnosisReview
+                                review={review}
+                                fallback={stageInfo.suggestion}
+                                unavailable={basis === '저장 당시 기준'
+                                    ? '이 결과는 이전 기준으로 저장되어 문항별 확인을 제공하지 않습니다.'
+                                    : isMean && !review ? '저장 당시 문항을 확인할 수 없어 문항별 목록을 표시하지 않습니다.' : undefined}
+                            />
 
                             {stageInfo.terms && stageInfo.terms.length > 0 && (
                                 <>

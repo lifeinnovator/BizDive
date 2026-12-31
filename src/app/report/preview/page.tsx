@@ -13,6 +13,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
+import { DiagnosisReview } from '@/components/report/DiagnosisReview'
+import { reviewQuestions, type ReviewQuestion } from '@/utils/diagnosisReview'
 import { getGradeInfo } from '@/data/feedback'
 import { getPrescription } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
@@ -28,6 +30,7 @@ import {
 } from '@/components/ui/dialog'
 
 interface PreviewData {
+    questions?: ReviewQuestion[]
     answers: Record<string, boolean>
     totalScore: number
     sectionScores: Record<string, number>
@@ -391,14 +394,10 @@ export default function ReportPreviewPage() {
                             </p>
                         </div>
 
-                        <div className="mb-6">
-                            <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                다음 점검 제안
-                            </h3>
-                            <p className="leading-relaxed text-[14px]">
-                                {stageInfo.suggestion}
-                            </p>
-                        </div>
+                        <DiagnosisReview
+                            review={isMean && data.questions ? reviewQuestions(data.questions, data.answers, sectionScores) : null}
+                            fallback={stageInfo.suggestion}
+                        />
 
                         {stageInfo.terms && stageInfo.terms.length > 0 && (
                             <>
@@ -513,6 +512,13 @@ export default function ReportPreviewPage() {
                             >
                                 {isSaving ? "저장 중..." : data.recordId ? "MY BizDive에서 보기" : "진단 결과 저장하기"}
                             </Button>
+                            {isGuest && <>
+                                <Link href="/consultation/apply?from=report" prefetch={false}
+                                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/60 px-5 text-sm font-bold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:ml-3">
+                                    전문가 상담 신청
+                                </Link>
+                                <p className="mt-4 text-sm text-slate-300">진단 결과는 자동으로 첨부되지 않습니다.</p>
+                            </>}
                         </div>
                     </div>
                 </div>
