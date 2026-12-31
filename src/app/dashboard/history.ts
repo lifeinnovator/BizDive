@@ -1,5 +1,9 @@
 type RecordInput = { id?: unknown; total_score?: unknown; created_at?: unknown; stage_result?: unknown; company_name?: unknown; scoreBasis?: unknown; savedGrade?: unknown; score_basis?: unknown; saved_grade?: unknown }
 type DisplayRecord = { id: string; total_score: number | null; created_at: string | null; stage_result: string; company_name?: string; scoreBasis?: string; savedGrade?: string }
+export function historyBasisLabel(basis?: string) {
+    return basis === '7영역 평균' ? basis : '이전 기준'
+}
+
 export function prepareHistory(input: RecordInput[]) {
     const parsed = input.flatMap(record => {
         if (typeof record.id !== 'string' || !record.id) return []
