@@ -13,6 +13,9 @@ import { History, ArrowLeft, CheckCircle2, MessageSquare, Target } from 'lucide-
 import ConsultantBanner from '@/components/report/ConsultantBanner'
 import Link from 'next/link'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
+import { DiagnosisReview } from '@/components/report/DiagnosisReview'
+import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
+import { verifiedReview } from '@/utils/diagnosisReview'
 import { comparableScores, savedGrade, scoreBasis, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
 import { getPrescription, generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
@@ -124,6 +127,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const dimensionScores = (record.dimension_scores ?? {}) as Record<string, number>
         const totalScore = record.total_score
         const stageInfo = getGradeInfo(totalScore, dimensionScores, profile.stage, profile.industry)
+        // A changed question bank must never be presented as the original questionnaire.
+        const review = isMean && stored.source_hash && record.responses
+            ? await getDiagnosisQuestions({
+                stage: profile.stage, industry: profile.industry, business_sector: stored.diagnosis_sector,
+            }).then(questions => verifiedReview(questions, record.responses, dimensionScores, stored.source_hash!))
+                .catch(() => null)
+            : null
 
         const getProgressBarColor = (score: number) => {
             if (score >= 80) return 'bg-emerald-500'
@@ -132,8 +142,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         }
 
         const sectorLabel = optionLabel(businessSectors, stored.diagnosis_sector)
-        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || '미설정'
-        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || '미설정'
+        const missingClassification = basis === '저장 당시 기준' ? '기록 없음(이전 기준)' : '미설정'
+        const profileStageLabel = optionLabel(businessAges, profile.stage) || profile.stage || missingClassification
+        const profileIndustryLabel = optionLabel(diagnosisFocus, profile.industry) || profile.industry || missingClassification
 
         return (
             <div className="min-h-screen bg-gray-50 pb-12 print:bg-white print:pb-0">
@@ -196,7 +207,9 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         {savedGrade(stored)}
                                     </h2>
                                     <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.' : '저장 당시 총점과 등급을 유지합니다. 아래 해석과 방사형 그래프에는 영역별 100점 환산 점수를 사용합니다.'}
+                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.'
+                                            : basis === '기관 배점' ? '이 총점은 기관이 정한 배점으로 계산했습니다. 영역 점수의 단순 평균과 다를 수 있습니다.'
+                                            : '이 총점은 이전 채점 방식으로 저장한 점수입니다. 단계별 가중치에 따라 아래 영역 점수의 단순 평균과 다를 수 있습니다.'}
                                     </p>
                                 </div>
                                 <div className="mt-6 md:mt-0 text-right">
@@ -226,14 +239,13 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 </p>
                             </div>
 
-                            <div className="mb-6">
-                                <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                    다음 점검 제안
-                                </h3>
-                                <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
-                                    {stageInfo.suggestion}
-                                </p>
-                            </div>
+                            <DiagnosisReview
+                                review={review}
+                                fallback={stageInfo.suggestion}
+                                unavailable={basis === '저장 당시 기준'
+                                    ? '이 결과는 이전 기준으로 저장되어 문항별 확인을 제공하지 않습니다.'
+                                    : isMean && !review ? '저장 당시 문항을 확인할 수 없어 문항별 목록을 표시하지 않습니다.' : undefined}
+                            />
 
                             {stageInfo.terms && stageInfo.terms.length > 0 && (
                                 <>

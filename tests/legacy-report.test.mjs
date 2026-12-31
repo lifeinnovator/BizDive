@@ -49,6 +49,11 @@ async function report(uid, profiles = {}, record = legacy, profileError = null, 
         '@/data/feedback': load('src/data/feedback.ts'),
         '@/utils/roadmapEngine': load('src/utils/roadmapEngine.ts'),
         '@/utils/diagnosisInterpretation': load('src/utils/diagnosisInterpretation.ts'),
+        '@/utils/diagnosisReview': load('src/utils/diagnosisReview.ts'),
+        '@/lib/diagnosis-logic': { getDiagnosisQuestions: async () => [] },
+        '@/components/report/DiagnosisReview': load('src/components/report/DiagnosisReview.tsx', {
+            '@/utils/questionDisplay': load('src/utils/questionDisplay.ts'),
+        }),
         'next/navigation': {
             notFound() { throw Error('notFound') },
             redirect(url) { throw Error(url) },
@@ -99,6 +104,9 @@ test('legacy owner can read the original score without a profile, date or comple
     assert.match(html, /61\.2/)
     assert.match(html, /72/)
     assert.match(html, /날짜 미상/)
+    assert.match(html, /기록 없음\(이전 기준\)/)
+    assert.match(html, /단순 평균과 다를 수 있습니다/)
+    assert.match(html, /이전 기준으로 저장되어 문항별 확인을 제공하지 않습니다/)
     assert.doesNotMatch(html, /NaN|undefined/)
     await assert.rejects(report('owner', {}, legacy, Error('offline')), /profile_not_found/)
 })

@@ -11,7 +11,7 @@ export default function NavigationBar({ member }: { member: boolean }) {
                 </Link>
                 <div className="hidden gap-9 text-[15px] font-semibold text-slate-700 lg:flex">
                     <a className="hover:text-indigo-700" href="#services">고민별 서비스</a>
-                    <a className="hover:text-indigo-700" href="#example">AI 상담 예시</a>
+                    <a className="hover:text-indigo-700" href="#example">상담 예시</a>
                     <a className="hover:text-indigo-700" href="#faq">자주 묻는 질문</a>
                 </div>
                 <Link href="/dashboard" prefetch={false} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-indigo-950 px-3 text-[13px] font-bold text-white hover:bg-indigo-800 sm:px-5 sm:text-sm">

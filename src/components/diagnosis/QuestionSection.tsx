@@ -2,6 +2,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { questionDisplay } from '@/utils/questionDisplay';
 
 // Adapted to match DB Question type + frontend needs
 interface Question {
@@ -48,11 +49,12 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                 {section.questions.map((question) => {
                     const questionId = question.id;
                     const isChecked = answers[questionId] === true;
+                    const caption = question.caption && questionDisplay(question.caption);
 
                     if (question.rubrics?.length) {
                         return (
                             <fieldset key={questionId} className="min-w-0 scroll-mt-20 rounded-xl border border-[var(--bd-edge)] p-3 sm:p-4">
-                                <legend className="max-w-full px-1 text-base font-bold leading-relaxed">{question.content}</legend>
+                                <legend className="max-w-full px-1 text-base font-bold leading-relaxed">{questionDisplay(question.content)}</legend>
                                 <div className="mt-2 space-y-2">
                                     {question.rubrics.map((rubric) => {
                                         const selected = answers[questionId] === rubric.score
@@ -109,13 +111,13 @@ const QuestionSection: React.FC<QuestionSectionProps> = ({
                                 </div>
                             </div>
                             <div className="min-w-0 flex-1">
-                                {question.caption && (
+                                {caption && (
                                     <p className="text-sm text-[var(--bd-hover)] font-semibold mb-1">
-                                        {question.caption}
+                                        {caption}
                                     </p>
                                 )}
                                 <span className="text-pretty text-[15px] sm:text-base font-medium leading-relaxed">
-                                    {question.content}
+                                    {questionDisplay(question.content)}
                                 </span>
                             </div>
                         </label>

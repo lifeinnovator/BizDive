@@ -21,7 +21,54 @@ const feedback = load('src/data/feedback.ts');
 const data = load('src/data/roadmapData.ts');
 const engine = load('src/utils/roadmapEngine.ts');
 const core = load('src/utils/diagnosisInterpretation.ts');
+const { questionDisplay } = load('src/utils/questionDisplay.ts');
+
+test('question labels remove only internal notes and paired emphasis without changing the source', async () => {
+  const { questionFingerprint } = load('src/lib/question-fingerprint.ts');
+  const question = { id: 'q', dimension: 'D1', content: '고객 (케빈쌤 강조) 반응과 **영향력(Impact)**을 확인했다. (케빈쌤 강조)' };
+  const original = await questionFingerprint([question]);
+  assert.equal(questionDisplay(question.content), '고객 반응과 영향력(Impact)을 확인했다.');
+  assert.equal(await questionFingerprint([question]), original);
+  for (const text of ['고객을 만났다.', '고객(구매자)의 반응', '가격 * 수량', '문장 ** 미완성']) {
+    assert.equal(questionDisplay(text), text);
+  }
+});
+test('captions are cleaned for display without changing the original question or its fingerprint', async () => {
+  const { questionFingerprint } = load('src/lib/question-fingerprint.ts');
+  const row = Object.freeze({ id: 'q', dimension: 'D7', caption: '성장 전략 (케빈쌤 강조)', content: '**영향력(Impact)**' });
+  assert.equal(questionDisplay(row.caption), '성장 전략');
+  assert.equal(questionDisplay(row.content), '영향력(Impact)');
+  assert.equal(await questionFingerprint([row]), await questionFingerprint([{ ...row, caption: '' }]));
+  assert.notEqual(await questionFingerprint([row]), await questionFingerprint([{ ...row, content: questionDisplay(row.content) }]));
+});
 const scores = (...values) => Object.fromEntries(values.map((value, index) => [`D${index + 1}`, value]));
+
+test('review prioritizes low areas and industry questions, excluding ESG only from actions', async () => {
+  const { verifiedReview } = load('src/utils/diagnosisReview.ts');
+  const { questionFingerprint } = load('src/lib/question-fingerprint.ts');
+  const { scorePersonal7D } = load('src/lib/scoring-utils.ts');
+  const items = core.DIMENSIONS.flatMap(dimension => Array.from({length: 10}, (_, index) => ({
+    id: (index === 8 ? 'sector-v1-' : '') + dimension + '-' + index,
+    dimension, content: dimension + ' 문항 ' + index,
+    category: index === 9 ? 'esg' : index === 7 ? 'industry' : 'common',
+  })));
+  const source = await questionFingerprint(items);
+  for (const checked of [items.filter(q => q.category === 'esg').slice(0, 5), items.slice(0, 13)]) {
+    const answers = Object.fromEntries(checked.map(q => [q.id, true]));
+    const { sectionScores } = scorePersonal7D(items, answers);
+    const review = await verifiedReview(items, answers, sectionScores, source);
+    assert.deepEqual(review.actions.map(q => q.dimension), checked.length === 5
+      ? ['D6','D7','D1'] : ['D3','D4','D5']);
+    assert.ok(review.actions.every(q => !answers[q.id] && q.category === 'industry'));
+    assert.equal(review.groups.flatMap(g => g.items).length, 70 - checked.length);
+    assert.ok(review.groups.some(g => g.items.some(q => q.category === 'esg')));
+    assert.equal(await verifiedReview(items, answers, sectionScores, 'changed'), null);
+    assert.equal(await verifiedReview(items, answers, {...sectionScores, D1: 99}, source), null);
+  }
+  const all = Object.fromEntries(items.map(q => [q.id, true]));
+  const { sectionScores } = scorePersonal7D(items, all);
+  assert.deepEqual((await verifiedReview(items, all, sectionScores, source)).actions, []);
+});
 
 test('16 classification combinations use the selected industry and stage without exposed code fallbacks', () => {
   const selected = new Set();
@@ -62,10 +109,10 @@ test('distinct low and high scores do not claim a tie and include their score', 
   assert.doesNotMatch(grade.diagnosis,/동점 영역/); assert.match(grade.diagnosis,/10점/); assert.match(grade.diagnosis,/70점/);
   assert.match(roadmap.actions[0].title,/10점/); assert.match(roadmap.actions[2].title,/70점/);
 });
-test('manufacturing advice accounts for the stage without assuming an existing order', () => {
-  const pre = core.interpretationContext('H','P').action, established = core.interpretationContext('H','M').action;
-  assert.match(pre,/시제품.*예상 제작 기간/); assert.doesNotMatch(pre,/최근 주문/);
-  assert.match(established,/최근 주문이 있다면/); assert.match(established,/약속한 납기와 실제 납기/);
+test('fallback advice does not prescribe production or assume a consultation', () => {
+  assert.doesNotMatch(core.interpretationContext('H','P').action, /제작 기간|최근 주문/);
+  assert.doesNotMatch(core.interpretationContext('I','P').action, /구현 기간/);
+  assert.match(core.interpretationContext('','').action, /^지금 확인할/);
 });
 test('incomplete, invalid and unknown fields do not create rankings or substitute zero', () => {
   for (const input of [{}, { D1: 0 }, scores(0,10,20,30,40,50,NaN), { ...scores(0,10,20,30,40,50,60), D7:101 }]) {
