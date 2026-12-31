@@ -16,7 +16,7 @@ import DiagnosisRadarChart from '@/components/report/RadarChart'
 import { DiagnosisReview } from '@/components/report/DiagnosisReview'
 import { getDiagnosisQuestions } from '@/lib/diagnosis-logic'
 import { verifiedReview } from '@/utils/diagnosisReview'
-import { comparableScores, savedGrade, scoreBasis, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
+import { comparableScores, savedGrade, scoreBasis, personalSelectionCount, STAGE_MAX_SCORES, type SavedDiagnosis, type Stage, type Dimension } from '@/lib/scoring-utils'
 import { getPrescription, generateGrowthRoadmap, type DiagnosisScores } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -124,6 +124,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
         const previousRecord = comparableScores(stored, prior as unknown as SavedDiagnosis | null) ? prior : null
         const basis = scoreBasis(stored)
         const isMean = basis === '7영역 평균'
+        const esgCount = stored.esg_count
         const dimensionScores = (record.dimension_scores ?? {}) as Record<string, number>
         const totalScore = record.total_score
         const stageInfo = getGradeInfo(totalScore, dimensionScores, profile.stage, profile.industry)
@@ -207,7 +208,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         {savedGrade(stored)}
                                     </h2>
                                     <p className="text-slate-300 max-w-2xl text-[15px] opacity-90">
-                                        {isMean ? '각 영역은 10문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.'
+                                        {isMean ? '각 영역은 9문항, 100점 만점입니다. 총점은 일곱 영역의 평균으로 소수 첫째 자리까지 표시합니다.'
                                             : basis === '기관 배점' ? '이 총점은 기관이 정한 배점으로 계산했습니다. 영역 점수의 단순 평균과 다를 수 있습니다.'
                                             : '이 총점은 이전 채점 방식으로 저장한 점수입니다. 단계별 가중치에 따라 아래 영역 점수의 단순 평균과 다를 수 있습니다.'}
                                     </p>
@@ -235,6 +236,8 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                 </h3>
                                 <p className="leading-relaxed text-[14px] whitespace-pre-wrap">
                                     {stageInfo.diagnosis}
+                                    {isMean && esgCount != null && Number.isInteger(esgCount) && esgCount >= 0 && esgCount <= 7 &&
+                                        <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">지속가능경영 점검 {esgCount}/7 · 점수와 등급에 반영하지 않습니다.</span>}
                                     {isMean && <span className="mt-3 block text-sm text-slate-300 print:text-slate-700">S 90점 이상 · A 80점대 · B 70점대 · C 60점대 · D 60점 미만</span>}
                                 </p>
                             </div>
@@ -362,6 +365,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                         {/* Itemized analysis order: 1, 2, 3, 4, 5, 6, 7 */}
                                         {['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'].map((dim, idx) => {
                                             const score = dimensionScores[dim]
+                                            const count = isMean ? personalSelectionCount(score) : null
                                             if (!validScore(score)) return <p key={dim}>{ITEMIZED_DIMENSION_KR[dim]} · 점수 미확인</p>
                                             const legacyMax = !record.scoring_version && record.submission_hash
                                                 ? STAGE_MAX_SCORES[profile.stage as Stage]?.[dim as Dimension] : undefined
@@ -396,7 +400,7 @@ export default async function DynamicReportPage({ params }: ReportPageProps) {
                                                     {/* Feedback Box */}
                                                     <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 text-[12px] text-slate-600 leading-relaxed flex gap-3 group-hover:bg-white transition-colors">
                                                         <span className="text-amber-500 shrink-0 mt-0.5">💡</span>
-                                                        <p className="font-medium">{isMean && Number.isInteger(score / 10) && <span className="block font-semibold mb-1">10개 중 {score / 10}개 선택</span>}{feedback}</p>
+                                                        <p className="font-medium">{count !== null && <span className="block font-semibold mb-1">9개 중 {count}개 선택</span>}{feedback}</p>
                                                     </div>
                                                 </div>
                                             )

@@ -58,7 +58,7 @@ test('review prioritizes low areas and industry questions, excluding ESG only fr
     const { sectionScores } = scorePersonal7D(items, answers);
     const review = await verifiedReview(items, answers, sectionScores, source);
     assert.deepEqual(review.actions.map(q => q.dimension), checked.length === 5
-      ? ['D6','D7','D1'] : ['D3','D4','D5']);
+      ? ['D1','D2','D3'] : ['D3','D4','D5']);
     assert.ok(review.actions.every(q => !answers[q.id] && q.category === 'industry'));
     assert.equal(review.groups.flatMap(g => g.items).length, 70 - checked.length);
     assert.ok(review.groups.some(g => g.items.some(q => q.category === 'esg')));

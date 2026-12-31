@@ -63,29 +63,40 @@ export function getGrade(score: number): string {
 
 const mean7D = (sum: number) => Math.round(sum * 10 / PERSONAL_DIMENSIONS.length) / 10
 
-export const PERSONAL_SCORING_VERSION = 'personal-7d-mean-v1'
+export const PERSONAL_SCORING_VERSION = 'personal-7d-mean-v2'
 export const PERSONAL_DIMENSIONS = ['D1','D2','D3','D4','D5','D6','D7'] as const
+const scoredItems = 9
+const sectionScore = (count: number) => Math.round(count * 1000 / scoredItems) / 10
+
+export function personalSelectionCount(score: number) {
+    const count = Math.round(score * scoredItems / 100)
+    return count >= 0 && count <= scoredItems && sectionScore(count) === score ? count : null
+}
 
 // The same checklist calculation is used for the preview and the authoritative save.
-export function scorePersonal7D(questions: readonly { id: string, dimension: string }[], answers: Record<string, boolean | number>) {
+export function scorePersonal7D(questions: readonly { id: string, dimension: string, category: string | null }[], answers: Record<string, boolean | number>) {
     const ids = new Set(questions.map(q => q.id))
     if (questions.length !== 70 || ids.size !== 70 ||
         Object.entries(answers).some(([id, value]) => !ids.has(id) || typeof value !== 'boolean')) return null
     const sectionScores: Record<string, number> = {}
     const sectionMaxScores: Record<string, number> = {}
-    let sum = 0
+    let selected = 0
+    let esgCount = 0
     for (const key of PERSONAL_DIMENSIONS) {
         const section = questions.filter(q => q.dimension === key)
-        if (section.length !== 10) return null
-        const score = section.filter(q => answers[q.id] === true).length * 10
-        sectionScores[key] = score
+        const esg = section.filter(q => q.category === 'esg')
+        if (section.length !== scoredItems + 1 || esg.length !== 1) return null
+        if (answers[esg[0].id] === true) esgCount++
+        const count = section.filter(q => q.category !== 'esg' && answers[q.id] === true).length
+        sectionScores[key] = sectionScore(count)
         sectionMaxScores[key] = 100
-        sum += score
+        selected += count
     }
-    return { sectionScores, sectionMaxScores, totalScore: mean7D(sum) }
+    return { sectionScores, sectionMaxScores, esgCount, totalScore: mean7D(selected * 100 / scoredItems) }
 }
 
 export type SavedDiagnosis = {
+    esg_count?: number
     scoring_version?: string
     campaign_id?: string
     assignment_id?: string
@@ -118,12 +129,13 @@ export function comparableScores(current: SavedDiagnosis, prior?: SavedDiagnosis
         || current.diagnosis_sector !== prior.diagnosis_sector || current.sector_version !== prior.sector_version
         || !current.diagnosis_industry || current.diagnosis_industry !== prior.diagnosis_industry) return false
     return [current, prior].every(record => {
-        let sum = 0
+        let selected = 0
         for (const key of PERSONAL_DIMENSIONS) {
             const n = record.dimension_scores?.[key]
-            if (typeof n !== 'number' || n < 0 || n > 100 || n % 10 !== 0) return false
-            sum += n
+            const count = typeof n === 'number' ? personalSelectionCount(n) : null
+            if (count === null) return false
+            selected += count
         }
-        return record.total_score === mean7D(sum)
+        return record.total_score === mean7D(selected * 100 / scoredItems)
     })
 }

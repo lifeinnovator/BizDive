@@ -20,12 +20,14 @@ const { savePersonal } = load('personal-diagnosis')
 const { questionFingerprint } = load('question-fingerprint')
 const questions = Array.from({ length: 70 }, (_, i) => ({
     id: 'q' + i, dimension: 'D' + (1 + Math.floor(i / 10)), content: '합성 ' + i,
+    category: i % 10 === 9 ? 'esg' : 'stage',
 }))
 const source = await questionFingerprint(questions)
 const user = { id: 'OwnerA', email: 'test@example.invalid' }
 function request() {
     return {
         stage: 'P', industry: 'CT', expectedUid: user.id, attempt: randomUUID(),
+        scoringVersion: PERSONAL_SCORING_VERSION,
         source, round: 1, answers: { q0: true, q10: false },
         registration: { user_name: '테스트', company_name: '합성', user_title: '' },
     }
@@ -51,7 +53,7 @@ const {sectorItems} = load('sector-items')
 function basicSet(stage, industry) {
     return questions.map((q,i) => ({
         ...q, display_order:i%10+1, mapping_code:stage+'_'+industry,
-        category:i%10 >= 6 && i%10 <= 8 ? 'industry' : 'stage',
+        category:i%10 >= 6 && i%10 <= 8 ? 'industry' : q.category,
     }))
 }
 
@@ -104,7 +106,7 @@ test('member sector is server-owned, snapshot survives profile edit and replay, 
     assert.equal(record.diagnosis_sector,'construction')
     assert.equal(record.sector_questions.length,21)
     assert.equal(record.sector_questions[0].content,rows[6].content)
-    assert.equal(record.total_score,1.4)
+    assert.equal(record.total_score,1.6)
     assert.equal(comparableScores(record,{...record}),true)
     assert.equal(comparableScores(record,{...record,diagnosis_sector:'agriculture'}),false)
     assert.equal(comparableScores(record,{...record,sector_version:undefined}),false)
@@ -141,7 +143,7 @@ test('guest registration preserves known sectors and keeps the selected diagnost
         })
         assert.equal(docs.get('profiles/OwnerA').business_sector,sector)
         assert.equal(docs.get('diagnosis_records/' + id).diagnosis_industry,'CT')
-        assert.equal(docs.get('diagnosis_records/' + id).total_score,1.4)
+        assert.equal(docs.get('diagnosis_records/' + id).total_score,1.6)
         input.registration.business_sector = 'trade'
         assert.equal(await savePersonal(db,user,input,async () => assert.fail()),id)
         assert.equal(docs.get('profiles/OwnerA').business_sector,sector)
@@ -163,8 +165,8 @@ test('all 16 basic selections use equal-weight means, not submitted scores or pr
             assert.equal(docs.get('profiles/OwnerA').role, 'user')
             const saved = docs.get('diagnosis_records/' + id)
             assert.equal(saved.user_id, user.id)
-            assert.equal(saved.total_score, 1.4)
-            assert.equal(saved.dimension_scores.D1, 10)
+            assert.equal(saved.total_score, 1.6)
+            assert.equal(saved.dimension_scores.D1, 11.1)
             assert.equal(saved.dimension_scores.D2, 0)
             assert.equal(saved.project_id, null)
             assert.ok(saved.created_at)
@@ -200,21 +202,22 @@ test('missing or changed session, stale questions, invalid inputs and classifica
     assert.equal(docs.size, 1)
 })
 
-test('all 16 profiles, full and 8/10 per dimension, match the preview and stored scores', async () => {
+test('all 16 profiles, full and 8/9 per dimension, match the preview and stored scores', async () => {
     for (const stage of ['P','E','V','M']) for (const industry of ['I','H','L','CT']) {
-        for (const count of [8, 10]) {
+        for (const count of [8, 9, 10]) {
             const {db, docs} = store()
             const answers = Object.fromEntries(questions.map((q,i) => [q.id, i % 10 < count]))
             const preview = scorePersonal7D(questions, answers)
             const id = await savePersonal(db, user, {...request(), stage, industry, answers}, async () => questions)
             const saved = docs.get('diagnosis_records/' + id)
             assert.equal(saved.scoring_version, PERSONAL_SCORING_VERSION)
-            assert.equal(saved.total_score, count * 10)
+            assert.equal(saved.total_score, count === 8 ? 88.9 : 100)
+            assert.equal(saved.esg_count, count === 10 ? 7 : 0)
             assert.equal(saved.stage_result, count === 8 ? 'A' : 'S')
             assert.equal(preview.totalScore, saved.total_score)
             assert.deepEqual(preview.sectionScores, saved.dimension_scores)
             assert.deepEqual(Object.values(preview.sectionMaxScores), Array(7).fill(100))
-            assert.deepEqual(Object.values(saved.dimension_scores), Array(7).fill(count * 10))
+            assert.deepEqual(Object.values(saved.dimension_scores), Array(7).fill(count === 8 ? 88.9 : 100))
         }
     }
 })
@@ -224,8 +227,24 @@ test('missing, malformed or duplicate items cannot produce a complete personal s
     }
     for (const answers of [{q0:1}, {unknown:true}]) assert.equal(scorePersonal7D(questions,answers),null)
     assert.equal(scorePersonal7D(questions,{}).totalScore,0)
-    assert.equal(scorePersonal7D(questions,{q0:true,q21:true}).totalScore,2.9)
+    assert.equal(scorePersonal7D(questions,{q0:true,q21:true}).totalScore,3.2)
+    assert.equal(scorePersonal7D([{...questions[0], category:'esg'}, ...questions.slice(1)],{}),null)
     assert.deepEqual([59.9,60,69.9,70,79.9,80,89.9,90].map(getGrade), ['D','C','C','B','B','A','A','S'])
+})
+test('ESG checks are saved separately, including when the total is zero', async () => {
+    const {db,docs} = store()
+    const answers = Object.fromEntries(questions.filter(q => q.category === 'esg').map(q => [q.id,true]))
+    const id = await savePersonal(db,user,{...request(),answers},async () => questions)
+    const saved = docs.get('diagnosis_records/' + id)
+    assert.equal(saved.total_score,0)
+    assert.equal(saved.esg_count,7)
+    assert.equal(saved.stage_result,'D')
+    const mixed = scorePersonal7D(questions,{q9:true,q0:true,q1:true,q10:true})
+    assert.equal(mixed.esgCount,1)
+    assert.equal(mixed.sectionScores.D1,22.2)
+    assert.equal(mixed.sectionScores.D2,11.1)
+    assert.equal(mixed.totalScore,4.8)
+    await assert.rejects(savePersonal(db,user,{...request(),scoringVersion:'personal-7d-mean-v1'},async () => questions),/CHANGED/)
 })
 test('replaying an old attempt never rewrites its grade, answers, score, or version', async () => {
     const {db,docs} = store()
@@ -247,7 +266,8 @@ test('compare only complete, matching personal instruments with a known scoring 
     const id = await savePersonal(db,user,request(),async () => questions)
     const curr = docs.get('diagnosis_records/' + id)
     assert.equal(comparableScores(curr,{...curr}),true)
-    for (const patch of [{scoring_version:undefined},{scoring_version:'other'},{campaign_id:'c'},
+    for (const patch of [{scoring_version:undefined},{scoring_version:'other'},{scoring_version:'personal-7d-mean-v1'},{campaign_id:'c'},
+        {dimension_scores:{...curr.dimension_scores,D1:10}},
         {assignment_id:'a'}, {template_version_id:'b'}, {diagnosis_stage:'V'}, {diagnosis_industry:'L'},
         {source_hash:undefined}, {source_hash:'other'}, {dimension_scores:{D1:10}}, {total_score:100},
         {dimension_scores:{...curr.dimension_scores,D2:null}}]) {
