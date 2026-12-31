@@ -222,6 +222,10 @@ export default function DiagnosisForm({
             sessionStorage.setItem(attemptKey, attempt)
             const preview = {
                 answers, totalScore, sectionScores, sectionMaxScores, profile, isGuest,
+                questions: questions.map(q => ({
+                    id: q.id, dimension: q.dimension, content: q.content,
+                    category: 'category' in q ? q.category : '',
+                })),
                 scoringVersion: PERSONAL_SCORING_VERSION,
                 ...(sector ? { sectorVersion: 'sector-v1' } : {}),
                 userId, round, projectId, attempt, source,

@@ -13,6 +13,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import DiagnosisRadarChart from '@/components/report/RadarChart'
+import { DiagnosisReview } from '@/components/report/DiagnosisReview'
+import { reviewQuestions, type ReviewQuestion } from '@/utils/diagnosisReview'
 import { getGradeInfo } from '@/data/feedback'
 import { getPrescription } from '@/utils/roadmapEngine'
 import { validScore } from '@/utils/diagnosisInterpretation'
@@ -28,6 +30,7 @@ import {
 } from '@/components/ui/dialog'
 
 interface PreviewData {
+    questions?: ReviewQuestion[]
     answers: Record<string, boolean>
     totalScore: number
     sectionScores: Record<string, number>
@@ -391,14 +394,10 @@ export default function ReportPreviewPage() {
                             </p>
                         </div>
 
-                        <div className="mb-6">
-                            <h3 className="text-[14.5px] font-semibold text-emerald-400 mb-2">
-                                다음 점검 제안
-                            </h3>
-                            <p className="leading-relaxed text-[14px]">
-                                {stageInfo.suggestion}
-                            </p>
-                        </div>
+                        <DiagnosisReview
+                            review={isMean && data.questions ? reviewQuestions(data.questions, data.answers, sectionScores) : null}
+                            fallback={stageInfo.suggestion}
+                        />
 
                         {stageInfo.terms && stageInfo.terms.length > 0 && (
                             <>
