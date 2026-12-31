@@ -24,7 +24,7 @@ export default function AboutService() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">AI 경영컨설팅 &amp; 창업멘토링</h2>
+                        <h2 className="text-xl font-bold text-slate-900 mb-3">경영진단 &amp; 창업멘토링</h2>
                         <p>비즈다이브는 기업 대표와 예비창업자가 사업의 현황을 살펴보고, 지금 가장 먼저 할 일을 정하도록 돕습니다.</p>
                         <ul className="list-disc pl-5 mt-2 space-y-2">
                             <li>7D 기업경영진단으로 우리 기업의 강점과 보완할 영역을 확인합니다.</li>
