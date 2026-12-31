@@ -53,7 +53,7 @@ export default function Hero({ member }: { member: boolean }) {
                     </h1>
                     <p className="mt-6 max-w-[550px] text-base leading-relaxed text-slate-700 sm:text-xl sm:leading-relaxed">
                         비즈다이브는 기업 대표와 예비창업자를 위한{' '}
-                        <span className="block"><strong className="text-slate-900">AI 경영컨설팅 &amp; 창업멘토링 서비스</strong>입니다.</span>{' '}
+                        <span className="block"><strong className="text-slate-900">경영진단 &amp; 창업멘토링 서비스</strong>입니다.</span>{' '}
                         <span className="block text-balance">사업의 현황을 진단하고, 무엇부터 실행할지 함께 정합니다.</span>
                     </p>
                     <div className="mt-7 flex flex-col gap-3 min-[440px]:flex-row">

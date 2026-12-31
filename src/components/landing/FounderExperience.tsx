@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 const examples = {
     sales: {
-        label: 'AI 경영컨설팅', background: '기업용 소프트웨어를 판매하는 대표의 고민', question: '시범 도입 반응은 좋은데 유료 전환이 늦어지고 있어요.', purpose: 'sales',
+        label: '경영컨설팅', background: '기업용 소프트웨어를 판매하는 대표의 고민', question: '시범 도입 반응은 좋은데 유료 전환이 늦어지고 있어요.', purpose: 'sales',
         steps: [
             ['기업 이해', '제품을 써 본 직원의 만족도와 구매 담당자의 승인 기준은 다를 수 있습니다.'],
             ['문제 분석', '고객과 유료 전환 기준을 합의하셨나요? 이 기준을 알아야 무엇을 입증할지 정할 수 있습니다.'],
@@ -14,7 +14,7 @@ const examples = {
         ],
     },
     startup: {
-        label: 'AI 창업멘토링', background: '동네 카페의 재고 관리를 돕고 싶은 예비창업자의 고민', question: '첫 고객을 어떻게 만나야 할까요?', purpose: 'startup',
+        label: '창업멘토링', background: '동네 카페의 재고 관리를 돕고 싶은 예비창업자의 고민', question: '첫 고객을 어떻게 만나야 할까요?', purpose: 'startup',
         steps: [
             ['기업 이해', '재료를 직접 주문하는 카페 사장님부터 만나 보세요. 발주와 폐기 과정의 불편을 구체적으로 들을 수 있습니다.'],
             ['문제 분석', '“최근 재료가 남아 버리거나 부족해서 못 판 날이 있었나요?”라고 묻고 그날 발주량을 어떻게 정했는지 들어보세요.'],
@@ -29,11 +29,11 @@ export default function FounderExperience() {
     const example = examples[selected]
     return <section id="example" className="scroll-mt-20 bg-indigo-50">
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-24">
-            <p className="mb-3 text-sm font-bold text-indigo-700">AI 상담 예시</p>
+            <p className="mb-3 text-sm font-bold text-indigo-700">상담 예시</p>
             <div className="grid gap-8 md:grid-cols-2 md:gap-14">
                 <div>
                     <h2 className="text-3xl font-bold leading-snug tracking-tight text-indigo-950 sm:text-4xl">어떻게 상담하나요?</h2>
-                    <p className="mt-4 leading-relaxed text-slate-700">영업과 첫 고객 확보에 관한 두 가지 가상 사례입니다. AI가 어떤 질문을 하고, 다음 행동을 어떻게 제안하는지 살펴보세요.</p>
+                    <p className="mt-4 leading-relaxed text-slate-700">영업과 첫 고객 확보에 관한 두 가지 가상 사례입니다. 상담에서 어떤 질문을 하고, 다음 행동을 어떻게 제안하는지 살펴보세요.</p>
                     <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="가상 상담 사례 선택">
                         {(Object.keys(examples) as (keyof typeof examples)[]).map(key => <button key={key} type="button" aria-pressed={selected === key} onClick={() => setSelected(key)} className={`min-h-11 rounded-full border px-3 text-sm sm:px-5 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 ${selected === key ? 'border-indigo-900 bg-indigo-900 text-white' : 'border-indigo-200 bg-white text-indigo-900'}`}>{examples[key].label}</button>)}
                     </div>
