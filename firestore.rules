@@ -70,7 +70,7 @@ service cloud.firestore {
       allow delete: if platformOperator();
     }
     match /consultations/{consultationId} {
-      allow create: if true;
+      allow create: if false;
       allow read, update: if canAccessProject(resource.data.project_id);
       allow delete: if platformOperator();
     }

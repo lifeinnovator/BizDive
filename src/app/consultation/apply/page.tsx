@@ -21,25 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { createClient } from '@/lib/supabase'
-
-const formSchema = z.object({
-    companyName: z.string().min(2, { message: '기업명을 2자 이상 입력해주세요.' }),
-    contactName: z.string().min(2, { message: '담당자 성함을 2자 이상 입력해주세요.' }),
-    contactPhone: z.string().min(10, { message: '올바른 연락처를 입력해주세요.' }),
-    contactEmail: z.string().email({ message: '올바른 이메일 주소를 입력해주세요.' }),
-    topics: z.array(z.string()).min(1, { message: '최소 한 가지 이상의 관심 분야를 선택해주세요.' }),
-    message: z.string().optional(),
-})
-
-const TOPICS = [
-    { id: 'business_strategy', label: '비즈니스 모델 및 전략' },
-    { id: 'funding', label: '투자 유치 및 자금 조달' },
-    { id: 'marketing', label: '마케팅 및 영업' },
-    { id: 'hr_org', label: '인사 및 조직 관리' },
-    { id: 'product', label: '제품 개발 및 기술' },
-    { id: 'other', label: '기타' },
-]
+import { consultationForm as formSchema, CONSULTATION_PRIVACY_NOTICE, TOPICS } from '@/lib/consultation'
 
 export default function ConsultationApplyPage() {
     return <React.Suspense fallback={<p role="status">상담 신청서를 준비하고 있습니다.</p>}><Application /></React.Suspense>
@@ -51,12 +33,12 @@ function Application() {
     const back = from === 'report' ? '/dashboard#history' : from === 'dashboard' ? '/dashboard' : '/'
     const backText = from === 'report' ? '내 진단 이력으로 돌아가기' : from === 'dashboard' ? 'MY BizDive로 돌아가기' : '서비스 소개로 돌아가기'
     const purpose = params.get('purpose')
-    const preset = purpose === 'document' ? { topic: 'other', message: '사업계획서 또는 IR 자료 검토를 상담하고 싶습니다.' }
+    const preset: { topic: typeof TOPICS[number]['id']; message: string } | null = purpose === 'document' ? { topic: 'other', message: '사업계획서 또는 IR 자료 검토를 상담하고 싶습니다.' }
         : purpose === 'startup' ? { topic: 'business_strategy', message: '창업 아이디어를 구체화하는 멘토링을 받고 싶습니다.' }
         : purpose === 'sales' ? { topic: 'marketing', message: '영업 과정에서 구매 결정으로 이어지지 않는 이유를 상담하고 싶습니다.' }
         : null
     const [isSubmitting, setIsSubmitting] = useState(false)
-    const [isSuccess, setIsSuccess] = useState(false)
+    const [result, setResult] = useState<'notified' | 'stored' | null>(null)
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -67,56 +49,35 @@ function Application() {
             contactEmail: '',
             topics: preset ? [preset.topic] : [],
             message: preset?.message ?? '',
+            privacyConsent: false,
         },
     })
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         setIsSubmitting(true)
         try {
-            const supabase = createClient()
-
-            // Get current user id if logged in
-            const { data: { user } } = await supabase.auth.getUser()
-
-            const { error } = await supabase.from('consultations').insert({
-                user_id: user?.id || null,
-                company_name: values.companyName,
-                contact_name: values.contactName,
-                contact_phone: values.contactPhone,
-                contact_email: values.contactEmail,
-                topics: values.topics,
-                message: values.message,
-                status: 'pending'
-            })
-
-            if (error) throw error
-
-            // Trigger Email Notification (Background task)
-            fetch('/api/consultation/notify', {
+            const response = await fetch('/api/consultation', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    record: {
-                        company_name: values.companyName,
-                        contact_name: values.contactName,
-                        contact_phone: values.contactPhone,
-                        contact_email: values.contactEmail,
-                        topics: values.topics,
-                        message: values.message,
-                    }
+                    ...values, purpose: preset ? purpose : null,
+                    source: from === 'report' || from === 'dashboard' ? from : 'landing',
                 }),
-            }).catch(err => console.error('Notification failed:', err));
-
-            setIsSuccess(true)
-        } catch (error) {
-            console.error('Error submitting consultation request:', error)
-            alert('신청 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.')
+            })
+            const body = await response.json()
+            if (!response.ok || !body.saved) {
+                alert(body.error || '신청 저장을 확인하지 못했습니다.')
+                return
+            }
+            setResult(body.notified ? 'notified' : 'stored')
+        } catch {
+            alert('신청 상태를 확인하지 못했습니다. 다시 신청하기 전에 접수 여부를 확인해 주세요.')
         } finally {
             setIsSubmitting(false)
         }
     }
 
-    if (isSuccess) {
+    if (result) {
         return (
             <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
                 <motion.div
@@ -130,7 +91,7 @@ function Application() {
                     <h2 className="text-2xl font-bold text-slate-800 mb-4">신청이 완료되었습니다</h2>
                     <p className="text-slate-500 mb-8 leading-relaxed">
                         전문가 매칭 신청이 성공적으로 접수되었습니다. <br />
-                        남겨주신 연락처로 1~2영업일 내에 담당 컨설턴트가 연락드릴 예정입니다.
+                        {result === 'notified' ? '남겨주신 연락처로 1~2영업일 내에 담당 컨설턴트가 연락드릴 예정입니다.' : '신청은 저장되었지만 담당자에게 알림을 보내지 못했습니다. 다시 신청하지 않으셔도 됩니다.'}
                     </p>
                     <Link href={back} className="flex min-h-12 w-full items-center justify-center rounded-lg bg-indigo-600 font-bold text-white hover:bg-indigo-700">{backText}
                     </Link>
@@ -289,10 +250,32 @@ function Application() {
                                     />
                                 </div>
 
+                                <FormField
+                                    control={form.control}
+                                    name="privacyConsent"
+                                    render={({ field }) => (
+                                        <FormItem className="border-t pt-4">
+                                            <div className="flex items-start gap-3">
+                                                <FormControl>
+                                                    <Checkbox
+                                                        checked={field.value}
+                                                        onCheckedChange={value => field.onChange(value === true)}
+                                                        disabled={isSubmitting}
+                                                        aria-required="true"
+                                                    />
+                                                </FormControl>
+                                                <FormLabel className="cursor-pointer whitespace-pre-line break-keep text-sm leading-6 text-slate-700">
+                                                    {CONSULTATION_PRIVACY_NOTICE}
+                                                </FormLabel>
+                                            </div>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                                 <Button
                                     type="submit"
                                     className="w-full h-14 text-lg font-bold bg-indigo-900 hover:bg-indigo-800 text-white rounded-xl shadow-md transition-all mt-4"
-                                    disabled={isSubmitting}
+                                    disabled={isSubmitting || !form.watch('privacyConsent')}
                                 >
                                     {isSubmitting ? '신청 처리 중...' : '전문가 매칭 신청하기'}
                                 </Button>

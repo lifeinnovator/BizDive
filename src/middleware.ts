@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/login') ||
       pathname.startsWith('/auth') ||
       pathname.startsWith('/api/auth') ||
-      pathname.startsWith('/api/consultation/notify') || // Allow webhook notification
+      pathname === '/api/consultation' ||
       pathname.startsWith('/_next');
 
     if (isGuestRoute) {
